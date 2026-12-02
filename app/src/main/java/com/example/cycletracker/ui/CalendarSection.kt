@@ -172,7 +172,7 @@ internal fun CalendarCard(
                 .fillMaxSize()
                 .padding(
                     horizontal = if (isCompactLandscape) 12.dp else 14.dp,
-                    vertical = if (isCompactLandscape) 8.dp else 10.dp
+                    vertical = if (isCompactLandscape) 8.dp else 6.dp
                 )
         ) {
             Row(
@@ -215,7 +215,7 @@ internal fun CalendarCard(
                     color = todayButtonBg
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -248,7 +248,7 @@ internal fun CalendarCard(
                 }
             }
 
-            Spacer(Modifier.height(if (isCompactLandscape) 2.dp else 4.dp))
+            Spacer(Modifier.height(2.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
             val listBottomPadding = if (isCompactLandscape) {
@@ -289,9 +289,9 @@ internal fun CalendarCard(
                 val selectedInfo = remember(selectedDate, periodStarts, model, periodLength) {
                     CycleCalculator.classifyDate(selectedDate, periodStarts, model, periodLength)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
 
                 SelectedDayStatusBlock(
                     selectedDate = selectedDate,

@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
@@ -46,11 +47,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -115,6 +119,43 @@ private class CreateBackupDocumentContract : ActivityResultContract<Pair<String,
     }
 }
 
+/**
+ * SAF document-open contract that explicitly includes [Intent.CATEGORY_OPENABLE]
+ * (required by many OEM DocumentsUI implementations).
+ */
+private class OpenBackupDocumentContract : ActivityResultContract<Array<String>, Uri?>() {
+    override fun createIntent(context: Context, input: Array<String>): Intent {
+        return Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            if (input.isNotEmpty()) {
+                putExtra(Intent.EXTRA_MIME_TYPES, input)
+            }
+        }
+    }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
+        return if (resultCode == Activity.RESULT_OK) intent?.data else null
+    }
+}
+
+/**
+ * Chooser-wrapped [Intent.ACTION_GET_CONTENT] fallback for devices without default SAF picker.
+ */
+private class GetBackupContentChooserContract : ActivityResultContract<String, Uri?>() {
+    override fun createIntent(context: Context, input: String): Intent {
+        val base = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = input
+        }
+        return Intent.createChooser(base, "Select backup JSON")
+    }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
+        return if (resultCode == Activity.RESULT_OK) intent?.data else null
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CycleApp(
@@ -126,6 +167,8 @@ fun CycleApp(
     val state by viewModel.uiState.collectAsState()
     var showHistoryPage by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
+    var showPasteImportDialog by rememberSaveable { mutableStateOf(false) }
+    var pasteJsonText by rememberSaveable { mutableStateOf("") }
     var pendingJumpDate by remember { mutableStateOf<LocalDate?>(null) }
     var pendingReminderToggle by remember { mutableStateOf(PendingReminderToggle.NONE) }
 
@@ -210,14 +253,33 @@ fun CycleApp(
         }
     }
 
-    val openDocContract = remember { ActivityResultContracts.OpenDocument() }
+    fun importFromJsonText(text: String) {
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    viewModel.importBackupJson(text).getOrThrow()
+                }
+            }
+            showSettingsSheet = false
+            showPasteImportDialog = false
+            result.onSuccess { count ->
+                pasteJsonText = ""
+                val unit = if (count == 1) "entry" else "entries"
+                showMessage("Imported $count period $unit.")
+            }.onFailure { err ->
+                showMessage("Import failed: ${err.message ?: "invalid backup file"}")
+            }
+        }
+    }
+
+    val openDocContract = remember { OpenBackupDocumentContract() }
     val importLauncher = rememberLauncherForActivityResult(
         contract = openDocContract
     ) { uri ->
         if (uri != null) importFromUri(uri)
     }
 
-    val getContentContract = remember { ActivityResultContracts.GetContent() }
+    val getContentContract = remember { GetBackupContentChooserContract() }
     val fallbackImportLauncher = rememberLauncherForActivityResult(
         contract = getContentContract
     ) { uri ->
@@ -277,15 +339,26 @@ fun CycleApp(
     fun launchImport() {
         onLaunchExternalPicker()
         val launched = runCatching {
-            importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+        }.onFailure { err ->
+            Log.w("CycleApp", "OpenDocument with EXTRA_MIME_TYPES failed", err)
         }
         if (launched.isFailure) {
-            val fallbackLaunched = runCatching {
-                fallbackImportLauncher.launch("*/*")
+            val launchedSimple = runCatching {
+                importLauncher.launch(emptyArray())
+            }.onFailure { err ->
+                Log.w("CycleApp", "OpenDocument without EXTRA_MIME_TYPES failed", err)
             }
-            if (fallbackLaunched.isFailure) {
-                showSettingsSheet = false
-                showMessage("Unable to open file picker on this device.")
+            if (launchedSimple.isFailure) {
+                val fallbackLaunched = runCatching {
+                    fallbackImportLauncher.launch("*/*")
+                }.onFailure { err ->
+                    Log.w("CycleApp", "GetContent chooser fallback failed", err)
+                }
+                if (fallbackLaunched.isFailure) {
+                    showSettingsSheet = false
+                    showPasteImportDialog = true
+                }
             }
         }
     }
@@ -412,6 +485,43 @@ fun CycleApp(
             onExportClick = ::launchExport,
             onImportClick = ::launchImport,
             onDismiss = { showSettingsSheet = false }
+        )
+    }
+
+    if (showPasteImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showPasteImportDialog = false },
+            title = { Text("Import JSON Backup") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "No file picker was available on this device. Paste your exported JSON backup below to restore it.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = pasteJsonText,
+                        onValueChange = { pasteJsonText = it },
+                        placeholder = { Text("{\"version\": 1, ...}") },
+                        minLines = 4,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { importFromJsonText(pasteJsonText) },
+                    enabled = pasteJsonText.isNotBlank()
+                ) {
+                    Text("Import")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPasteImportDialog = false }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,92 +86,172 @@ import kotlin.math.sin
 
 private val CardCornerShape = RoundedCornerShape(24.dp)
 private val PillShape = RoundedCornerShape(50)
-private val CardSheenBrush = Brush.verticalGradient(
-    colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)
+
+private val DarkCardBgBrush = Brush.linearGradient(
+    colors = listOf(CyclePalette.ObsidianStart, CyclePalette.ObsidianMid, CyclePalette.ObsidianEnd)
 )
-private val CardBorderBrush = Brush.linearGradient(
+private val LightCardBgBrush = Brush.linearGradient(
+    colors = listOf(CyclePalette.HeroLightStart, CyclePalette.HeroLightMid, CyclePalette.HeroLightEnd)
+)
+private val DarkCardSheenBrush = Brush.verticalGradient(
+    colors = listOf(Color.White.copy(alpha = 0.09f), Color.Transparent)
+)
+private val LightCardSheenBrush = Brush.verticalGradient(
+    colors = listOf(Color.White.copy(alpha = 0.70f), Color.Transparent)
+)
+private val DarkCardBorderBrush = Brush.linearGradient(
     colors = listOf(
-        Color.White.copy(alpha = 0.48f),
-        Color.White.copy(alpha = 0.12f)
+        Color.White.copy(alpha = 0.16f),
+        Color.White.copy(alpha = 0.04f)
+    )
+)
+private val LightCardBorderBrush = Brush.linearGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.90f),
+        Color(0xFFCBD5E1).copy(alpha = 0.35f)
     )
 )
 private val GravityDescentEasing = CubicBezierEasing(0.32f, 0f, 0.85f, 0.36f)
 private val ZeroFloatProvider: () -> Float = { 0f }
 
 private val HeroCountStyle = TextStyle(
-    fontSize = 44.sp,
+    fontFamily = MayaFontFamily,
+    fontSize = 46.sp,
     fontWeight = FontWeight.ExtraBold,
-    lineHeight = 44.sp,
+    lineHeight = 46.sp,
     letterSpacing = (-0.04).em,
     fontFeatureSettings = "tnum"
 )
 private val HeroFooterStyle = TextStyle(
-    fontSize = 11.sp,
+    fontFamily = MayaFontFamily,
+    fontSize = 11.5.sp,
+    fontWeight = FontWeight.Medium,
     fontFeatureSettings = "tnum"
 )
 
-private val PeriodGradColors = listOf(Color(0xFFEF4444), CyclePalette.RedPeriod, Color(0xFFB91C1C))
-private val LikelyPeriodGradColors = listOf(CyclePalette.RedPredicted, Color(0xFFF87171), Color(0xFFEF4444))
-private val FertileGradColors = listOf(CyclePalette.GreenBright, CyclePalette.GreenFertile, CyclePalette.GreenDark)
-private val CouldBeGradColors = listOf(Color(0xFFFDE047), CyclePalette.YellowCouldBe, Color(0xFFF59E0B))
-private val NotFertileGradColors = listOf(Color(0xFF7DD3FC), CyclePalette.BlueNotFertile, Color(0xFF0EA5E9))
+private data class HeroPhaseTokens(
+    val statusText: String,
+    val wavePrimary: Color,
+    val waveSecondary: Color,
+    val pillAccentDark: Color,
+    val pillAccentLight: Color
+)
 
+/**
+ * Dominant crimson-rose overlapping twin-petal heart brand mark with a "1 + 1 = 3"
+ * luminous center intersection bloom, matching the adaptive launcher icon.
+ */
 @Composable
 internal fun MayaLogo(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.drawWithCache {
             val w = size.width
             val h = size.height
-            val center = Offset(w / 2f, h / 2f)
-            val strokeWidth = w * 0.105f
-            val ringRadius = (size.minDimension - strokeWidth) / 2f
-            val ringStroke = Stroke(width = strokeWidth)
-            val ringBrush = Brush.sweepGradient(
-                0.00f to Color(0xFF8A7390),
-                0.125f to CyclePalette.BlueNotFertile,
-                0.25f to Color(0xFF9AC08E),
-                0.375f to CyclePalette.YellowCouldBe,
-                0.50f to Color(0xFF80AB47),
-                0.625f to CyclePalette.GreenFertile,
-                0.75f to Color(0xFF705E47),
-                0.875f to CyclePalette.RedPeriod,
-                1.00f to Color(0xFF8A7390),
-                center = center
+            val center = Offset(w / 2f, h * 0.52f)
+
+            val auraBrush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x55FF7597),
+                    Color(0x22E879F9),
+                    Color.Transparent
+                ),
+                center = center,
+                radius = size.minDimension * 0.55f
             )
 
-            val heart = Path().apply {
-                moveTo(w * 0.50f, h * 0.42f)
-                cubicTo(w * 0.50f, h * 0.34f, w * 0.30f, h * 0.32f, w * 0.30f, h * 0.48f)
-                cubicTo(w * 0.30f, h * 0.61f, w * 0.50f, h * 0.72f, w * 0.50f, h * 0.75f)
-                cubicTo(w * 0.50f, h * 0.72f, w * 0.70f, h * 0.61f, w * 0.70f, h * 0.48f)
-                cubicTo(w * 0.70f, h * 0.32f, w * 0.50f, h * 0.34f, w * 0.50f, h * 0.42f)
+            // Scaled cleanly from the 108x108 icon viewport into [0..w] x [0..h]
+            val sx = w / 68f
+            val sy = h / 68f
+            fun px(v: Float) = (v - 20f) * sx
+            fun py(v: Float) = (v - 20f) * sy
+
+            val leftPetal = Path().apply {
+                moveTo(px(54f), py(79f))
+                cubicTo(px(41f), py(72f), px(28f), py(60f), px(28f), py(46.5f))
+                cubicTo(px(28f), py(36f), px(36f), py(29.5f), px(45f), py(30.5f))
+                cubicTo(px(55f), py(31.6f), px(62f), py(40.5f), px(62f), py(53.5f))
+                cubicTo(px(62f), py(64.5f), px(58.5f), py(73.5f), px(54f), py(79f))
+                close()
+            }
+            val rightPetal = Path().apply {
+                moveTo(px(54f), py(79f))
+                cubicTo(px(67f), py(72f), px(80f), py(60f), px(80f), py(46.5f))
+                cubicTo(px(80f), py(36f), px(72f), py(29.5f), px(63f), py(30.5f))
+                cubicTo(px(53f), py(31.6f), px(46f), py(40.5f), px(46f), py(53.5f))
+                cubicTo(px(46f), py(64.5f), px(49.5f), py(73.5f), px(54f), py(79f))
+                close()
+            }
+            val centerLens = Path().apply {
+                moveTo(px(54f), py(37.8f))
+                cubicTo(px(59.2f), py(42.5f), px(62f), py(48.2f), px(62f), py(53.8f))
+                cubicTo(px(62f), py(64.2f), px(58.5f), py(73.2f), px(54f), py(79f))
+                cubicTo(px(49.5f), py(73.2f), px(46f), py(64.2f), px(46f), py(53.8f))
+                cubicTo(px(46f), py(48.2f), px(48.8f), py(42.5f), px(54f), py(37.8f))
                 close()
             }
 
-            val highlight = Path().apply {
-                moveTo(w * 0.365f, h * 0.435f)
-                cubicTo(w * 0.38f, h * 0.398f, w * 0.42f, h * 0.392f, w * 0.445f, h * 0.412f)
-                cubicTo(w * 0.418f, h * 0.42f, w * 0.392f, h * 0.444f, w * 0.38f, h * 0.48f)
-                cubicTo(w * 0.37f, h * 0.468f, w * 0.36f, h * 0.452f, w * 0.365f, h * 0.435f)
-                close()
-            }
+            val leftBrush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFF7597), Color(0xFFFF4D6D), CyclePalette.RedPeriod),
+                start = Offset(px(30f), py(30f)),
+                end = Offset(px(60f), py(78f))
+            )
+            val rightBrush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFF8FA3), Color(0xFFF43F5E), Color(0xFFBE123C)),
+                start = Offset(px(78f), py(30f)),
+                end = Offset(px(48f), py(78f))
+            )
+            val lensBrush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFFFBEA8), Color(0xFFFF85B3), Color(0xFFD946EF)),
+                startY = py(38f),
+                endY = py(79f)
+            )
 
             onDrawBehind {
-                drawCircle(color = Color(0xFFFFF8F6), radius = ringRadius, center = center)
-                drawCircle(brush = ringBrush, radius = ringRadius, center = center, style = ringStroke)
-                drawPath(path = heart, color = CyclePalette.RedPeriod)
-                drawPath(path = highlight, color = CyclePalette.RedPredicted)
+                drawCircle(brush = auraBrush, radius = size.minDimension * 0.55f, center = center)
+                drawPath(path = leftPetal, brush = leftBrush, alpha = 0.92f)
+                drawPath(path = rightPetal, brush = rightBrush, alpha = 0.88f)
+                drawPath(path = centerLens, brush = lensBrush)
             }
         }
     )
 }
 
-private fun heroThemeFor(info: DayClassification): Triple<List<Color>, Color, String> = when {
-    info.isLoggedPeriod -> Triple(PeriodGradColors, Color.White, "Period")
-    info.isPredictedPeriod -> Triple(LikelyPeriodGradColors, Color(0xFF7F1D1D), "Likely Period")
-    info.fertility == FertilityStatus.FERTILE -> Triple(FertileGradColors, Color.White, "Fertile")
-    info.fertility == FertilityStatus.COULD_BE_FERTILE -> Triple(CouldBeGradColors, Color(0xFF451A03), "Could Be Fertile")
-    else -> Triple(NotFertileGradColors, Color(0xFF082F49), "Not Fertile")
+private fun heroPhaseFor(info: DayClassification): HeroPhaseTokens = when {
+    info.isLoggedPeriod -> HeroPhaseTokens(
+        statusText = "Period",
+        wavePrimary = CyclePalette.RedPeriod,
+        waveSecondary = CyclePalette.RedLuminous,
+        pillAccentDark = Color(CyclePalette.ARGB_WIDGET_TEXT_PERIOD),
+        pillAccentLight = Color(CyclePalette.ARGB_LIGHT_ACCENT_PERIOD)
+    )
+    info.isPredictedPeriod -> HeroPhaseTokens(
+        statusText = "Likely Period",
+        wavePrimary = CyclePalette.RedLuminous,
+        waveSecondary = CyclePalette.MagentaGlow,
+        pillAccentDark = Color(CyclePalette.ARGB_WIDGET_TEXT_LIKELY),
+        pillAccentLight = Color(CyclePalette.ARGB_LIGHT_ACCENT_LIKELY)
+    )
+    info.fertility == FertilityStatus.FERTILE -> HeroPhaseTokens(
+        statusText = "Fertile",
+        wavePrimary = CyclePalette.GreenBright,
+        waveSecondary = CyclePalette.GreenMintGlow,
+        pillAccentDark = CyclePalette.GreenLuminous,
+        pillAccentLight = Color(CyclePalette.ARGB_LIGHT_ACCENT_FERTILE)
+    )
+    info.fertility == FertilityStatus.COULD_BE_FERTILE -> HeroPhaseTokens(
+        statusText = "Could Be Fertile",
+        wavePrimary = CyclePalette.YellowCouldBe,
+        waveSecondary = CyclePalette.YellowLuminous,
+        pillAccentDark = Color(0xFFFCD34D),
+        pillAccentLight = Color(CyclePalette.ARGB_LIGHT_ACCENT_COULD_BE)
+    )
+    else -> HeroPhaseTokens(
+        statusText = "Not Fertile",
+        wavePrimary = CyclePalette.BlueNotFertile,
+        waveSecondary = CyclePalette.BlueLuminous,
+        pillAccentDark = CyclePalette.BlueLuminous,
+        pillAccentLight = Color(CyclePalette.ARGB_LIGHT_ACCENT_NOT_FERTILE)
+    )
 }
 
 @Composable
@@ -183,24 +264,40 @@ internal fun HomeWidgetPreviewCard(
     periodLength: Int,
     modifier: Modifier = Modifier
 ) {
-    val (todayGradColors, todayContentColor, statusText) = heroThemeFor(todayInfo)
-    val gradColors: List<Color>
-    val contentColor: Color
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val todayPhase = heroPhaseFor(todayInfo)
 
+    val wavePrimary: Color
+    val waveSecondary: Color
+    val pillAccent: Color
     if (midStageTransition != null) {
-        val (partnerGradColors, _, _) = heroThemeFor(midStageTransition.partnerInfo)
-        gradColors = remember(todayGradColors, partnerGradColors) {
-            List(todayGradColors.size) { i ->
-                Color(CyclePalette.blendArgb(todayGradColors[i].toArgb(), partnerGradColors[i].toArgb(), 0.5f))
-            }
+        val partnerPhase = heroPhaseFor(midStageTransition.partnerInfo)
+        wavePrimary = remember(todayPhase, partnerPhase) {
+            Color(CyclePalette.blendArgb(todayPhase.wavePrimary.toArgb(), partnerPhase.wavePrimary.toArgb(), 0.5f))
         }
-        contentColor = if (gradColors[1].luminance() > 0.26f) Color(0xFF111827) else Color.White
+        waveSecondary = remember(todayPhase, partnerPhase) {
+            Color(CyclePalette.blendArgb(todayPhase.waveSecondary.toArgb(), partnerPhase.waveSecondary.toArgb(), 0.5f))
+        }
+        pillAccent = remember(todayPhase, partnerPhase, isDark) {
+            val a = if (isDark) todayPhase.pillAccentDark else todayPhase.pillAccentLight
+            val b = if (isDark) partnerPhase.pillAccentDark else partnerPhase.pillAccentLight
+            Color(CyclePalette.blendArgb(a.toArgb(), b.toArgb(), 0.5f))
+        }
     } else {
-        gradColors = todayGradColors
-        contentColor = todayContentColor
+        wavePrimary = todayPhase.wavePrimary
+        waveSecondary = todayPhase.waveSecondary
+        pillAccent = if (isDark) todayPhase.pillAccentDark else todayPhase.pillAccentLight
     }
 
-    val cardBgBrush = remember(gradColors) { Brush.linearGradient(colors = gradColors) }
+    val primaryTextColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryTextColor = if (isDark) Color(0xFFD1D9E6) else Color(0xFF334155)
+    val footerTextColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+    val pillBgColor = if (isDark) pillAccent.copy(alpha = 0.18f) else pillAccent.copy(alpha = 0.13f)
+
+    val cardBgBrush = if (isDark) DarkCardBgBrush else LightCardBgBrush
+    val cardSheenBrush = if (isDark) DarkCardSheenBrush else LightCardSheenBrush
+    val cardBorderBrush = if (isDark) DarkCardBorderBrush else LightCardBorderBrush
+
     val cycleColors = remember(hasData, periodStarts, model, periodLength) {
         if (hasData && periodStarts.isNotEmpty()) {
             CyclePalette.computeCycleDayArgbColors(periodStarts, model, periodLength)
@@ -209,8 +306,25 @@ internal fun HomeWidgetPreviewCard(
         }
     }
 
-    val ringBackingColor = MaterialTheme.colorScheme.surface
+    val ringBackingColor = MaterialTheme.colorScheme.background
     val reducedMotion = rememberReducedMotion()
+
+    // Adaptive prediction "thinking -> settled" perimeter sweep whenever logged history updates
+    val recalculationSweep = remember { Animatable(0f) }
+    var lastObservedStarts by remember { mutableStateOf(periodStarts) }
+    LaunchedEffect(periodStarts, reducedMotion) {
+        if (periodStarts != lastObservedStarts) {
+            lastObservedStarts = periodStarts
+            if (!reducedMotion && periodStarts.isNotEmpty()) {
+                recalculationSweep.snapTo(0.01f)
+                recalculationSweep.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 760, easing = FastOutSlowInEasing)
+                )
+                recalculationSweep.snapTo(0f)
+            }
+        }
+    }
 
     val isPeriodWave = todayInfo.isAnyPeriod
     val isFertileWave = !isPeriodWave && todayInfo.fertility == FertilityStatus.FERTILE
@@ -324,11 +438,10 @@ internal fun HomeWidgetPreviewCard(
                 }
             }
     ) {
-        val glowBlur = (maxWidth * 0.038f).coerceAtMost(14.dp)
+        val glowBlur = (maxWidth * 0.042f).coerceAtMost(15.dp)
 
-        // 1. Pre-rendered ambient glow behind the card — computed ONCE per (size, cycleColors)
-        //    into a padded offscreen Bitmap so each frame is a single GPU textured quad blit
-        //    instead of running a full-card Gaussian blur at 60-120 fps.
+        // 1. Pre-rendered hue-shifted ambient glow behind the card — computed ONCE per
+        //    (size, cycleColors) into a padded offscreen Bitmap for 60-120 fps GPU quad blits.
         if (cycleColors.isNotEmpty()) {
             Box(
                 modifier = Modifier
@@ -341,8 +454,6 @@ internal fun HomeWidgetPreviewCard(
                         }
                         val blurPx = glowBlur.toPx().coerceAtLeast(1f)
                         val r = 28.dp.toPx().coerceAtMost(size.minDimension / 2f)
-                        // A Gaussian kernel with radius >= 12px has negligible energy above 0.5x Nyquist,
-                        // giving 4x less bitmap RAM and texture bandwidth with identical visual softness.
                         val bitmapScale = if (blurPx >= 12f) 0.5f else 1f
                         val padPx = ceil(blurPx * 2.5f + 4f)
                         val bmpW = max(1, ceil((w + padPx * 2f) * bitmapScale).toInt())
@@ -360,12 +471,14 @@ internal fun HomeWidgetPreviewCard(
 
                         val dstRect = RectF(-padPx, -padPx, w + padPx, h + padPx)
                         val blitPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                        val minAlpha = if (isDark) 0.18f else 0.10f
+                        val maxAlpha = if (isDark) 0.78f else 0.42f
 
                         onDrawBehind {
                             val b = dotGlowLevel()
-                            val sx = lerpFloat(0.97f, 1.022f, b)
-                            val sy = lerpFloat(0.97f, 1.075f, b)
-                            val a = lerpFloat(0.14f, 0.85f, b)
+                            val sx = lerpFloat(0.975f, 1.022f, b)
+                            val sy = lerpFloat(0.975f, 1.072f, b)
+                            val a = lerpFloat(minAlpha, maxAlpha, b)
                             blitPaint.alpha = (a * 255f).toInt().coerceIn(0, 255)
                             scale(scaleX = sx, scaleY = sy, pivot = center) {
                                 drawIntoCanvas { canvas ->
@@ -383,39 +496,59 @@ internal fun HomeWidgetPreviewCard(
                 .padding(6.dp)
                 .clip(CardCornerShape)
                 .background(cardBgBrush)
-                .background(CardSheenBrush)
+                .drawWithCache {
+                    // Subtle phase-tinted internal energy aura anchored near the bottom-right tide
+                    val auraCenter = Offset(size.width * 0.78f, size.height * 0.72f)
+                    val auraRadius = size.width * 0.72f
+                    val auraBrush = Brush.radialGradient(
+                        colors = listOf(
+                            waveSecondary.copy(alpha = if (isDark) 0.22f else 0.14f),
+                            wavePrimary.copy(alpha = if (isDark) 0.10f else 0.06f),
+                            Color.Transparent
+                        ),
+                        center = auraCenter,
+                        radius = auraRadius.coerceAtLeast(1f)
+                    )
+                    onDrawBehind {
+                        drawRect(brush = auraBrush)
+                    }
+                }
+                .background(cardSheenBrush)
                 .border(
                     width = 1.dp,
-                    brush = CardBorderBrush,
+                    brush = cardBorderBrush,
                     shape = CardCornerShape
                 )
         ) {
             FlowingCycleTideOverlay(
                 ampDp = waveAmpDp,
-                contentColor = contentColor,
+                wavePrimary = wavePrimary,
+                waveSecondary = waveSecondary,
+                isDark = isDark,
                 primaryPhase = primaryPhaseProvider,
                 secondaryPhase = secondaryPhaseProvider,
                 jumpHeightFraction = { jumpOffsetFraction.value },
                 landingSplash = { landingSplash.value },
                 modifier = Modifier.matchParentSize()
             )
-            Column(modifier = Modifier.padding(14.dp)) {
-                val displayStatus = if (hasData && todayInfo.daysLate > 0) "Period Late" else statusText
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp)) {
+                val displayStatus = if (hasData && todayInfo.daysLate > 0) "Period Late" else todayPhase.statusText
                 Surface(
-                    color = contentColor.copy(alpha = 0.18f),
+                    color = pillBgColor,
                     shape = PillShape
                 ) {
                     Text(
                         text = displayStatus,
-                        color = contentColor,
-                        fontSize = 11.sp,
+                        color = pillAccent,
+                        fontFamily = MayaFontFamily,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.02.em,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 3.5.dp)
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(7.dp))
 
                 val displayCount = when {
                     !hasData -> null
@@ -425,14 +558,15 @@ internal fun HomeWidgetPreviewCard(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = displayCount?.toString() ?: "--",
-                        color = contentColor,
+                        color = primaryTextColor,
                         style = HeroCountStyle
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(7.dp))
                     Text(
                         text = if (displayCount == 1) "day" else "days",
-                        color = contentColor.copy(alpha = 0.92f),
-                        fontSize = 15.sp,
+                        color = secondaryTextColor,
+                        fontFamily = MayaFontFamily,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.015).em,
                         modifier = Modifier.padding(bottom = 5.dp)
@@ -446,8 +580,9 @@ internal fun HomeWidgetPreviewCard(
                         todayInfo.daysToNextPeriod == 0 -> "Period expected today"
                         else -> "to next period"
                     },
-                    color = contentColor.copy(alpha = 0.92f),
-                    fontSize = 13.sp,
+                    color = secondaryTextColor,
+                    fontFamily = MayaFontFamily,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-0.01).em
                 )
@@ -465,7 +600,7 @@ internal fun HomeWidgetPreviewCard(
                     }
                     Text(
                         text = footerText,
-                        color = contentColor.copy(alpha = 0.85f),
+                        color = footerTextColor,
                         style = HeroFooterStyle
                     )
                 }
@@ -473,9 +608,8 @@ internal fun HomeWidgetPreviewCard(
         }
 
         if (cycleColors.isNotEmpty()) {
-            // 2. Pre-rendered static cycle perimeter ring (backing track + 224 smooth arc-length
-            //    segments + top-center white tick) cached into a native-1x padded Bitmap so every
-            //    animation frame blits 1 texture instead of tessellating 226 stroked paths.
+            // 2. Pre-rendered static cycle perimeter ring (backing track + 224 smooth
+            //    perceptual hue-shifted segments + top-center tick) cached into a native-1x Bitmap.
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -485,7 +619,7 @@ internal fun HomeWidgetPreviewCard(
                         if (w <= 0f || h <= 0f) {
                             return@drawWithCache onDrawBehind {}
                         }
-                        val strokeWidth = 6.dp.toPx()
+                        val strokeWidth = 5.5.dp.toPx()
                         val backingExtra = 3.dp.toPx()
                         val tickStroke = 2.dp.toPx()
                         val pad = ceil(strokeWidth + 4.dp.toPx()).toInt()
@@ -509,7 +643,7 @@ internal fun HomeWidgetPreviewCard(
                             cornerRadius = cornerRadius
                         )
 
-                        // Backing track
+                        // Backing track matches theme canvas for clean floating halo separation
                         val backingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             style = Paint.Style.STROKE
                             this.strokeWidth = strokeWidth + backingExtra
@@ -518,7 +652,7 @@ internal fun HomeWidgetPreviewCard(
                         }
                         offCanvas.drawPath(perimeter, backingPaint)
 
-                        // Smooth arc-length-accurate color segments
+                        // Smooth arc-length-accurate hue-shifted "1 + 1 = 3" color segments
                         val pm = AndroidPathMeasure(perimeter, false)
                         val totalLength = pm.length
                         val segPath = AndroidPath()
@@ -544,11 +678,11 @@ internal fun HomeWidgetPreviewCard(
                             style = Paint.Style.STROKE
                             this.strokeWidth = tickStroke
                             strokeCap = Paint.Cap.ROUND
-                            color = android.graphics.Color.WHITE
+                            color = if (isDark) android.graphics.Color.WHITE else 0xFF0F172A.toInt()
                         }
                         offCanvas.drawLine(
-                            midX, top - strokeWidth * 0.6f,
-                            midX, top + strokeWidth * 0.6f,
+                            midX, top - strokeWidth * 0.58f,
+                            midX, top + strokeWidth * 0.58f,
                             tickPaint
                         )
 
@@ -561,12 +695,13 @@ internal fun HomeWidgetPreviewCard(
                     }
             )
 
-            // 3. Subtle ring brightness boost synced to the floating wave dot's height
+            // 3. Bioluminescent ring boost synced to the floating wave dot + adaptive
+            //    recalculation light sweep when the cycle model adapts to a new log entry.
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .drawWithCache {
-                        val strokeWidth = 6.dp.toPx()
+                        val strokeWidth = 5.5.dp.toPx()
                         val cornerRadius = 28.dp.toPx().coerceAtMost(
                             (size.minDimension - strokeWidth) / 2f
                         )
@@ -578,25 +713,45 @@ internal fun HomeWidgetPreviewCard(
                             strokeWidth = strokeWidth,
                             cornerRadius = cornerRadius
                         )
+                        val pm = PathMeasure().apply { setPath(perimeter, forceClosed = false) }
+                        val totalLen = pm.length
+                        val sweepSeg = Path()
                         val brush = cycleRingSweepBrush(size, cycleColors)
                         val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                        val sweepStroke = Stroke(width = strokeWidth * 1.15f, cap = StrokeCap.Round)
+
                         onDrawBehind {
                             val b = dotGlowLevel()
-                            val boostAlpha = lerpFloat(0f, 0.28f, b)
+                            val boostAlpha = lerpFloat(0f, if (isDark) 0.30f else 0.16f, b)
                             if (boostAlpha > 0.005f) {
                                 drawPath(
                                     path = perimeter,
                                     brush = brush,
                                     alpha = boostAlpha,
                                     style = stroke,
-                                    blendMode = BlendMode.Plus
+                                    blendMode = if (isDark) BlendMode.Plus else BlendMode.SrcOver
+                                )
+                            }
+
+                            val sweep = recalculationSweep.value
+                            if (sweep > 0.005f && sweep < 0.995f && totalLen > 0f) {
+                                val segLen = totalLen * 0.22f
+                                val head = totalLen * sweep
+                                val tail = (head - segLen).coerceAtLeast(0f)
+                                val fade = sin(sweep * PI).toFloat().coerceIn(0f, 1f)
+                                sweepSeg.reset()
+                                pm.getSegment(tail, head, sweepSeg, startWithMoveTo = true)
+                                drawPath(
+                                    path = sweepSeg,
+                                    color = Color.White.copy(alpha = fade * (if (isDark) 0.85f else 0.72f)),
+                                    style = sweepStroke
                                 )
                             }
                         }
                     }
             )
 
-            // 4. Current cycle day marker with quiet pulsing ripple (position cached in drawWithCache).
+            // 4. Current cycle day marker with quiet bioluminescent pulsing ripple.
             //    During a midday-to-midday transition, move halfway between the two days and blend colors.
             val currentDay = todayInfo.cycleDay
             if (currentDay != null) {
@@ -732,7 +887,7 @@ private fun PulsingDayMarkerOverlay(
 
     Box(
         modifier = modifier.drawWithCache {
-            val strokeWidth = 6.dp.toPx()
+            val strokeWidth = 5.5.dp.toPx()
             val cornerRadius = 28.dp.toPx().coerceAtMost(
                 (size.minDimension - strokeWidth) / 2f
             )
@@ -748,18 +903,25 @@ private fun PulsingDayMarkerOverlay(
             pathMeasure.setPath(perimeterPath, forceClosed = false)
             val markerPos = pathMeasure.getPosition(pathMeasure.length * dayFraction)
             val haloRadius = 9.5.dp.toPx()
-            val dotRadius = 6.dp.toPx()
-            val maxRippleExpand = 13.dp.toPx()
-            val baseRippleStroke = 2.2.dp.toPx()
+            val dotRadius = 5.8.dp.toPx()
+            val maxRippleExpand = 13.5.dp.toPx()
+            val baseRippleStroke = 2.dp.toPx()
+            val softBloomBrush = Brush.radialGradient(
+                colors = listOf(haloColor.copy(alpha = 0.65f), Color.Transparent),
+                center = markerPos,
+                radius = haloRadius * 1.9f
+            )
 
             onDrawBehind {
                 val pulseProgress = pulseProvider()
+                drawCircle(brush = softBloomBrush, radius = haloRadius * 1.9f, center = markerPos)
+
                 if (pulseProgress < 0.72f) {
                     val prog = pulseProgress / 0.72f
                     val inv = 1f - prog
                     val eased = 1f - inv * inv * inv
                     val rippleRadius = haloRadius + eased * maxRippleExpand
-                    val rippleAlpha = inv * 0.75f
+                    val rippleAlpha = inv * 0.78f
                     val rippleStroke = baseRippleStroke * (1f - prog * 0.4f)
                     drawCircle(
                         color = haloColor.copy(alpha = rippleAlpha),
@@ -779,7 +941,9 @@ private fun PulsingDayMarkerOverlay(
 @Composable
 private fun FlowingCycleTideOverlay(
     ampDp: Dp,
-    contentColor: Color,
+    wavePrimary: Color,
+    waveSecondary: Color,
+    isDark: Boolean,
     primaryPhase: () -> Float,
     secondaryPhase: () -> Float,
     jumpHeightFraction: () -> Float,
@@ -799,10 +963,35 @@ private fun FlowingCycleTideOverlay(
             val freq1 = (2.0 * PI / (w * 0.72f)).toFloat()
             val freq2 = (2.0 * PI / (w * 1.44f)).toFloat()
             val stepPx = 6.dp.toPx().coerceAtLeast(4f)
-            val baseY1 = h * 0.64f
-            val baseY2 = h * 0.75f
-            val layer1Color = contentColor.copy(alpha = 0.14f)
-            val layer2Color = contentColor.copy(alpha = 0.10f)
+            val baseY1 = h * 0.66f
+            val baseY2 = h * 0.77f
+
+            val waveBrush1 = Brush.verticalGradient(
+                colors = listOf(
+                    waveSecondary.copy(alpha = if (isDark) 0.24f else 0.18f),
+                    wavePrimary.copy(alpha = if (isDark) 0.08f else 0.06f)
+                ),
+                startY = baseY1 - amp * 1.5f,
+                endY = h
+            )
+            val waveBrush2 = Brush.verticalGradient(
+                colors = listOf(
+                    wavePrimary.copy(alpha = if (isDark) 0.18f else 0.13f),
+                    Color.Transparent
+                ),
+                startY = baseY2 - amp * 1.5f,
+                endY = h
+            )
+            val crestStrokeBrush = Brush.horizontalGradient(
+                colors = listOf(
+                    wavePrimary.copy(alpha = if (isDark) 0.18f else 0.14f),
+                    waveSecondary.copy(alpha = if (isDark) 0.55f else 0.38f),
+                    wavePrimary.copy(alpha = if (isDark) 0.25f else 0.18f)
+                )
+            )
+            val crestStroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+            val dotTint = if (isDark) waveSecondary else wavePrimary
+
             val dotX = w * 0.78f
             val topMarginPx = 14.dp.toPx()
             val minJumpPx = 24.dp.toPx()
@@ -812,6 +1001,7 @@ private fun FlowingCycleTideOverlay(
             val dxStepPx = 6.0f * dp1
 
             val wavePath1 = Path()
+            val waveCrest1 = Path()
             val wavePath2 = Path()
 
             // Zero-allocation circular buffer of recent airborne (timestampNs, jumpHeight) samples
@@ -828,30 +1018,43 @@ private fun FlowingCycleTideOverlay(
                 val p1Layer2 = p1 + 1.8f
 
                 wavePath1.reset()
+                waveCrest1.reset()
                 wavePath2.reset()
                 wavePath1.moveTo(0f, h)
                 wavePath2.moveTo(0f, h)
 
                 // Single pass evaluates the shared secondary cos() term once per x with zero heap allocs
                 var x = 0f
+                var first = true
                 while (x < w) {
                     val xf1 = x * freq1
                     val sec = cos(x * freq2 - p2) * amp2
-                    wavePath1.lineTo(x, baseY1 + sin(xf1 + p1) * amp + sec)
-                    wavePath2.lineTo(x, baseY2 + sin(xf1 + p1Layer2) * amp + sec)
+                    val y1 = baseY1 + sin(xf1 + p1) * amp + sec
+                    val y2 = baseY2 + sin(xf1 + p1Layer2) * amp + sec
+                    wavePath1.lineTo(x, y1)
+                    if (first) {
+                        waveCrest1.moveTo(x, y1)
+                        first = false
+                    } else {
+                        waveCrest1.lineTo(x, y1)
+                    }
+                    wavePath2.lineTo(x, y2)
                     x += stepPx
                 }
                 val endSec = cos(w * freq2 - p2) * amp2
                 val wf1 = w * freq1
-                wavePath1.lineTo(w, baseY1 + sin(wf1 + p1) * amp + endSec)
+                val endY1 = baseY1 + sin(wf1 + p1) * amp + endSec
+                wavePath1.lineTo(w, endY1)
+                waveCrest1.lineTo(w, endY1)
                 wavePath1.lineTo(w, h)
                 wavePath1.close()
                 wavePath2.lineTo(w, baseY2 + sin(wf1 + p1Layer2) * amp + endSec)
                 wavePath2.lineTo(w, h)
                 wavePath2.close()
 
-                drawPath(path = wavePath1, color = layer1Color)
-                drawPath(path = wavePath2, color = layer2Color)
+                drawPath(path = wavePath1, brush = waveBrush1)
+                drawPath(path = wavePath2, brush = waveBrush2)
+                drawPath(path = waveCrest1, brush = crestStrokeBrush, style = crestStroke)
 
                 // Glowing crest dot riding the top wave (launches or boosts smoothly when tapped)
                 val waveSurfaceY = baseY1 +
@@ -864,7 +1067,7 @@ private fun FlowingCycleTideOverlay(
                 val splash = landingSplash()
                 if (splash > 0.01f && splash < 0.99f) {
                     drawCircle(
-                        color = contentColor.copy(alpha = (1f - splash) * 0.55f),
+                        color = dotTint.copy(alpha = (1f - splash) * 0.65f),
                         radius = (6f + splash * 14f) * dp1,
                         center = Offset(dotX, waveSurfaceY),
                         style = Stroke(width = (1.8f * (1f - splash * 0.5f)) * dp1)
@@ -893,7 +1096,6 @@ private fun FlowingCycleTideOverlay(
                             val targetNs = nowNs - i * dtStepNs
                             if (targetNs < oldestNs) continue
 
-                            // Find bracketing samples around targetNs
                             var jTrail = histHeight[oldestIdx]
                             for (k in 1 until histCount) {
                                 val idxB = (histHead - k + histCap) % histCap
@@ -912,9 +1114,9 @@ private fun FlowingCycleTideOverlay(
                             val trailY = waveSurfaceY - jTrail * maxJumpPx
                             val frac = i / 3f
                             val entryFade = ((targetNs - oldestNs) / 28_000_000f).coerceIn(0f, 1f)
-                            val alpha = 0.38f * (1f - frac * 0.65f) * entryFade * edgeFade
+                            val alpha = 0.45f * (1f - frac * 0.65f) * entryFade * edgeFade
                             drawCircle(
-                                color = contentColor.copy(alpha = alpha),
+                                color = dotTint.copy(alpha = alpha),
                                 radius = (3.4f - i * 0.7f) * dp1,
                                 center = Offset(trailX, trailY)
                             )
@@ -925,12 +1127,12 @@ private fun FlowingCycleTideOverlay(
                 }
 
                 drawCircle(
-                    color = contentColor.copy(alpha = lerpFloat(0.28f, 0.44f, j)),
-                    radius = lerpFloat(9f, 11.5f, j) * dp1,
+                    color = dotTint.copy(alpha = lerpFloat(0.28f, 0.48f, j)),
+                    radius = lerpFloat(9.5f, 12f, j) * dp1,
                     center = Offset(dotX, dotY)
                 )
                 drawCircle(
-                    color = contentColor.copy(alpha = lerpFloat(0.75f, 0.95f, j)),
+                    color = if (isDark) Color.White.copy(alpha = lerpFloat(0.82f, 0.98f, j)) else dotTint,
                     radius = dotCoreRadius,
                     center = Offset(dotX, dotY)
                 )

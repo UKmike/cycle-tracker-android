@@ -587,6 +587,7 @@ private fun HomeScreen(
             ExtendedFloatingActionButton(
                 onClick = { onTogglePeriodStart(state.selectedDate) },
                 modifier = Modifier.navigationBarsPadding(),
+                shape = CircleShape,
                 containerColor = if (isSelectedLogged) CyclePalette.GreenFertile else CyclePalette.RedPeriod,
                 contentColor = Color.White,
                 icon = {
@@ -598,6 +599,7 @@ private fun HomeScreen(
                 text = {
                     Text(
                         text = if (isSelectedLogged) "Remove Period" else "Log Period",
+                        fontFamily = MayaFontFamily,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -688,7 +690,7 @@ private fun HomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            LegendItem(CyclePalette.GreenFertile, "Fertile")
+                            LegendItem(CyclePalette.GreenBright, "Fertile")
                             LegendItem(CyclePalette.YellowCouldBe, "Could be")
                             LegendItem(CyclePalette.BlueNotFertile, "Not fertile")
                             LegendItem(CyclePalette.RedPeriod, "Period")
@@ -761,7 +763,7 @@ private fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        LegendItem(CyclePalette.GreenFertile, "Fertile", Modifier.weight(1f))
+                        LegendItem(CyclePalette.GreenBright, "Fertile", Modifier.weight(1f))
                         LegendItem(CyclePalette.YellowCouldBe, "Could be", Modifier.weight(1f))
                     }
                     Row(
@@ -788,7 +790,7 @@ private fun HomeHeaderActions(
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (showSample) {
             TextButton(onClick = onLoadSample) {
-                Text("Sample", fontSize = if (compact) 12.sp else 14.sp)
+                Text("Sample", fontFamily = MayaFontFamily, fontSize = if (compact) 12.sp else 14.sp)
             }
         }
         IconButton(
@@ -823,10 +825,12 @@ private fun LegendItem(color: Color, label: String, modifier: Modifier = Modifie
                 .clip(CircleShape)
                 .background(color)
         )
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontFamily = MayaFontFamily,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

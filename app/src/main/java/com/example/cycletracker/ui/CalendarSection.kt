@@ -1,13 +1,6 @@
 package com.example.cycletracker.ui
 
-import android.app.WallpaperManager
-import android.content.Context
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,14 +30,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,16 +48,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.cycletracker.domain.CycleCalculator
 import com.example.cycletracker.domain.CycleModel
 import com.example.cycletracker.domain.DayClassification
@@ -78,32 +65,34 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 private val DaysOfWeek = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-private val CalendarCardShape = RoundedCornerShape(20.dp)
-private val CellShapePortrait = RoundedCornerShape(10.dp)
-private val CellShapeLandscape = RoundedCornerShape(8.dp)
+private val CalendarCardShape = RoundedCornerShape(24.dp)
+private val CellShapePortrait = RoundedCornerShape(11.dp)
+private val CellShapeLandscape = RoundedCornerShape(9.dp)
 private val TodayPillShape = RoundedCornerShape(50)
 
 private val DayTextStyleNormal = TextStyle(
+    fontFamily = MayaFontFamily,
     fontSize = 12.5.sp,
-    fontWeight = FontWeight.Bold,
+    fontWeight = FontWeight.SemiBold,
     letterSpacing = (-0.02).em,
     fontFeatureSettings = "tnum"
 )
 private val DayTextStyleToday = TextStyle(
-    fontSize = 12.5.sp,
+    fontFamily = MayaFontFamily,
+    fontSize = 13.sp,
     fontWeight = FontWeight.ExtraBold,
     letterSpacing = (-0.02).em,
     fontFeatureSettings = "tnum"
 )
 
-private val PredictedDashIntervals = floatArrayOf(10f, 7f)
+private val PredictedDashIntervals = floatArrayOf(9f, 7f)
 
 private data class DayCellVisual(
     val date: LocalDate,
     val dayNum: Int,
     val bgColor: Color,
     val bgBrush: Brush?,
-    val borderColor: Color,
+    val accentColor: Color,
     val textColor: Color,
     val isPredictedPeriod: Boolean,
     val dropletMode: DropletMode
@@ -158,13 +147,14 @@ internal fun CalendarCard(
 
     val selectedMonth = YearMonth.from(selectedDate)
     val todayMonth = YearMonth.from(today)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
+    // Radical Simplicity frameless tonal card container
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = CalendarCardShape,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Column(
@@ -172,7 +162,7 @@ internal fun CalendarCard(
                 .fillMaxSize()
                 .padding(
                     horizontal = if (isCompactLandscape) 12.dp else 14.dp,
-                    vertical = if (isCompactLandscape) 8.dp else 6.dp
+                    vertical = if (isCompactLandscape) 8.dp else 8.dp
                 )
         ) {
             Row(
@@ -182,11 +172,11 @@ internal fun CalendarCard(
             ) {
                 Text(
                     text = visibleMonthLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
-                val todayButtonBg = rememberWallpaperAccentColor(MaterialTheme.colorScheme.primary)
-                val todayButtonFg = if (todayButtonBg.luminance() > 0.5f) Color(0xFF111827) else Color.White
+                val todayButtonBg = MaterialTheme.colorScheme.surfaceContainerHigh
+                val todayButtonFg = MaterialTheme.colorScheme.onSurface
                 Surface(
                     onClick = {
                         onToday()
@@ -215,18 +205,19 @@ internal fun CalendarCard(
                     color = todayButtonBg
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = MayaIcons.Today,
                             contentDescription = null,
                             tint = todayButtonFg,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = "Today",
+                            fontFamily = MayaFontFamily,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = todayButtonFg
@@ -235,12 +226,15 @@ internal fun CalendarCard(
                 }
             }
 
+            Spacer(Modifier.height(4.dp))
+
             Row(modifier = Modifier.fillMaxWidth()) {
                 DaysOfWeek.forEach { day ->
                     Text(
                         text = day,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
+                        fontFamily = MayaFontFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -248,8 +242,8 @@ internal fun CalendarCard(
                 }
             }
 
-            Spacer(Modifier.height(2.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            Spacer(Modifier.height(4.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
 
             val listBottomPadding = if (isCompactLandscape) {
                 72.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -275,12 +269,13 @@ internal fun CalendarCard(
                         periodStarts = periodStarts,
                         model = model,
                         periodLength = periodLength,
+                        isDark = isDark,
                         onSelectDate = onSelectDate,
                         isCompactLandscape = isCompactLandscape
                     )
                     Spacer(Modifier.height(if (isCompactLandscape) 4.dp else 8.dp))
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
                     )
                 }
             }
@@ -290,8 +285,8 @@ internal fun CalendarCard(
                     CycleCalculator.classifyDate(selectedDate, periodStarts, model, periodLength)
                 }
                 Spacer(Modifier.height(4.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                Spacer(Modifier.height(4.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                Spacer(Modifier.height(5.dp))
 
                 SelectedDayStatusBlock(
                     selectedDate = selectedDate,
@@ -332,6 +327,7 @@ internal fun SelectedDayStatusBlock(
                 selectedInfo = selectedInfo,
                 model = model
             ),
+            fontFamily = MayaFontFamily,
             fontSize = if (centered) 12.sp else 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start
@@ -359,69 +355,6 @@ internal fun formatSelectedDayStatus(
 }
 
 @Composable
-private fun rememberWallpaperAccentColor(fallback: Color): Color {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var accentColor by remember(context, fallback) {
-        mutableStateOf(readWallpaperPrimaryColor(context) ?: fallback)
-    }
-
-    DisposableEffect(context, lifecycleOwner, fallback) {
-        val updateColor = {
-            accentColor = readWallpaperPrimaryColor(context) ?: fallback
-        }
-        var skipInitialResume = true
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (skipInitialResume) {
-                    skipInitialResume = false
-                } else {
-                    updateColor()
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-
-        val wm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            WallpaperManager.getInstance(context)
-        } else null
-        val listener = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            WallpaperManager.OnColorsChangedListener { _, which ->
-                if ((which and WallpaperManager.FLAG_SYSTEM) != 0) {
-                    updateColor()
-                }
-            }
-        } else null
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 && wm != null && listener != null) {
-            wm.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper()))
-        }
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 && wm != null && listener != null) {
-                wm.removeOnColorsChangedListener(listener)
-            }
-        }
-    }
-
-    return accentColor
-}
-
-private fun readWallpaperPrimaryColor(context: Context): Color? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
-    val colors = WallpaperManager.getInstance(context)
-        .getWallpaperColors(WallpaperManager.FLAG_SYSTEM) ?: return null
-    val candidates = listOfNotNull(colors.primaryColor, colors.secondaryColor, colors.tertiaryColor)
-    val hsv = FloatArray(3)
-    val vivid = candidates.firstOrNull { c ->
-        android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-        hsv[1] >= 0.20f && hsv[2] >= 0.15f
-    } ?: colors.primaryColor
-    return Color(vivid.toArgb())
-}
-
-@Composable
 private fun MonthSection(
     month: YearMonth,
     todayDayOfMonth: Int?,
@@ -429,6 +362,7 @@ private fun MonthSection(
     periodStarts: List<LocalDate>,
     model: CycleModel,
     periodLength: Int,
+    isDark: Boolean,
     onSelectDate: (LocalDate) -> Unit,
     isCompactLandscape: Boolean = false
 ) {
@@ -437,21 +371,20 @@ private fun MonthSection(
     val daysInMonth = month.lengthOfMonth()
     val totalCells = leadingEmpty + daysInMonth
     val rows = (totalCells + 6) / 7
-    val cellGap = if (isCompactLandscape) 4.dp else 6.dp
+    val cellGap = if (isCompactLandscape) 4.dp else 5.dp
     val cellAspect = if (isCompactLandscape) 1.45f else 1f
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
+    val neutralCellBg = MaterialTheme.colorScheme.surfaceContainer
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
 
     // Classify [firstOfMonth - 1 .. lastOfMonth + 1] in a SINGLE batch (32 days vs 93 calls)
-    // and pre-build cell visuals once per (month, periodStarts, model, periodLength, theme).
+    // and pre-build breathable tonal cell visuals once per (month, periodStarts, model, periodLength, theme).
     val dayVisuals = remember(
         month,
         periodStarts,
         model,
         periodLength,
-        surfaceColor,
-        outlineVariantColor,
+        isDark,
+        neutralCellBg,
         onSurfaceColor
     ) {
         val classifications = CycleCalculator.classifyRange(
@@ -467,52 +400,61 @@ private fun MonthSection(
             val nextInfo = classifications[idx + 2]
 
             val bgColor: Color
-            val borderColor: Color
+            val accentColor: Color
             val textColor: Color
             when {
                 !model.hasData -> {
-                    bgColor = surfaceColor
-                    borderColor = outlineVariantColor
+                    bgColor = neutralCellBg
+                    accentColor = onSurfaceColor
                     textColor = onSurfaceColor
                 }
                 info.isLoggedPeriod -> {
-                    bgColor = CyclePalette.RedPeriod
-                    borderColor = Color(0xFF991B1B)
-                    textColor = Color.White
+                    bgColor = if (isDark) CyclePalette.CalendarPeriodDark else CyclePalette.CalendarPeriodLight
+                    accentColor = if (isDark) CyclePalette.RedLuminous else CyclePalette.RedPeriod
+                    textColor = if (isDark) CyclePalette.CalendarPeriodTextDark else CyclePalette.CalendarPeriodTextLight
                 }
                 info.isPredictedPeriod -> {
-                    bgColor = CyclePalette.RedPredicted
-                    borderColor = CyclePalette.RedPeriod
-                    textColor = Color(0xFF7F1D1D)
+                    bgColor = if (isDark) CyclePalette.CalendarPredictedDark else CyclePalette.CalendarPredictedLight
+                    accentColor = if (isDark) CyclePalette.CalendarPredictedBorderDark else CyclePalette.CalendarPredictedBorderLight
+                    textColor = if (isDark) CyclePalette.CalendarPredictedTextDark else CyclePalette.CalendarPredictedTextLight
                 }
                 info.fertility == FertilityStatus.FERTILE -> {
-                    bgColor = CyclePalette.GreenFertile
-                    borderColor = CyclePalette.GreenDark
-                    textColor = Color.White
+                    bgColor = if (isDark) CyclePalette.CalendarFertileDark else CyclePalette.CalendarFertileLight
+                    accentColor = if (isDark) CyclePalette.GreenLuminous else CyclePalette.GreenFertile
+                    textColor = if (isDark) CyclePalette.CalendarFertileTextDark else CyclePalette.CalendarFertileTextLight
                 }
                 info.fertility == FertilityStatus.COULD_BE_FERTILE -> {
-                    bgColor = CyclePalette.YellowCouldBe
-                    borderColor = Color(0xFFD97706)
-                    textColor = Color(0xFF451A03)
+                    bgColor = if (isDark) CyclePalette.CalendarCouldBeDark else CyclePalette.CalendarCouldBeLight
+                    accentColor = if (isDark) CyclePalette.YellowLuminous else CyclePalette.YellowDeep
+                    textColor = if (isDark) CyclePalette.CalendarCouldBeTextDark else CyclePalette.CalendarCouldBeTextLight
                 }
                 else -> {
-                    bgColor = CyclePalette.BlueNotFertile
-                    borderColor = Color(0xFF0284C7)
-                    textColor = Color(0xFF082F49)
+                    bgColor = if (isDark) CyclePalette.CalendarNotFertileDark else CyclePalette.CalendarNotFertileLight
+                    accentColor = if (isDark) CyclePalette.BlueLuminous else CyclePalette.BlueDeep
+                    textColor = if (isDark) CyclePalette.CalendarNotFertileTextDark else CyclePalette.CalendarNotFertileTextLight
                 }
             }
 
-            // Use a solid background on ~75% of cells where neighbors match, avoiding GPU LinearGradient shaders
+            // Hue-shifted smooth transitions only on boundary cells (~25% of cells), keeping
+            // solid fills elsewhere to avoid unnecessary LinearGradient GPU shader allocations.
             val bgBrush: Brush? = if (!model.hasData) {
                 null
             } else {
                 val curIsPeriod = info.isAnyPeriod
                 val sharpLeft = !prevInfo.isAnyPeriod && curIsPeriod
                 val sharpRight = !curIsPeriod && nextInfo.isAnyPeriod
-                val prevColor = calendarBaseColor(prevInfo)
-                val nextColor = calendarBaseColor(nextInfo)
-                val leftColor = if (sharpLeft || prevColor == bgColor) bgColor else lerpColor(bgColor, prevColor, 0.30f)
-                val rightColor = if (sharpRight || nextColor == bgColor) bgColor else lerpColor(bgColor, nextColor, 0.30f)
+                val prevColor = calendarWashColor(prevInfo, isDark)
+                val nextColor = calendarWashColor(nextInfo, isDark)
+                val leftColor = if (sharpLeft || prevColor == bgColor) {
+                    bgColor
+                } else {
+                    Color(CyclePalette.blendArgb(bgColor.toArgb(), prevColor.toArgb(), 0.32f))
+                }
+                val rightColor = if (sharpRight || nextColor == bgColor) {
+                    bgColor
+                } else {
+                    Color(CyclePalette.blendArgb(bgColor.toArgb(), nextColor.toArgb(), 0.32f))
+                }
                 if (leftColor == bgColor && rightColor == bgColor) {
                     null
                 } else {
@@ -531,7 +473,7 @@ private fun MonthSection(
                 dayNum = idx + 1,
                 bgColor = bgColor,
                 bgBrush = bgBrush,
-                borderColor = borderColor,
+                accentColor = accentColor,
                 textColor = textColor,
                 isPredictedPeriod = model.hasData && info.isPredictedPeriod,
                 dropletMode = dropletMode
@@ -593,9 +535,9 @@ private fun CalendarDayCell(
     modifier: Modifier = Modifier
 ) {
     val shape = if (isCompactLandscape) CellShapeLandscape else CellShapePortrait
-    val cornerDp = if (isCompactLandscape) 8.dp else 10.dp
+    val cornerDp = if (isCompactLandscape) 9.dp else 11.dp
     val selectionOuterColor = MaterialTheme.colorScheme.onSurface
-    val selectionInnerGapColor = MaterialTheme.colorScheme.surface
+    val selectionInnerGapColor = MaterialTheme.colorScheme.surfaceContainerLow
 
     val bgModifier = if (visual.bgBrush != null) {
         Modifier.background(visual.bgBrush)
@@ -603,11 +545,13 @@ private fun CalendarDayCell(
         Modifier.background(visual.bgColor)
     }
 
+    // Radical Simplicity: resting cells have NO heavy borders; borders and luminous halos
+    // are reserved exclusively for Selected, Today, and Predicted Period dates.
     val borderModifier = when {
         isSelected -> {
-            // Double-ring selection border (inner surface contrast ring + crisp outer stroke)
+            // Crisp double-ring selection border (inner surface gap + high-contrast outer stroke)
             Modifier.drawWithCache {
-                val outerWidth = 2.25.dp.toPx()
+                val outerWidth = 2.dp.toPx()
                 val innerWidth = 1.5.dp.toPx()
                 val outerStroke = Stroke(width = outerWidth)
                 val innerStroke = Stroke(width = innerWidth)
@@ -634,10 +578,38 @@ private fun CalendarDayCell(
                 }
             }
         }
-        visual.isPredictedPeriod -> {
-            // Subtle dashed border distinguishing predicted periods from confirmed logged periods
+        isToday -> {
+            // Soft luminous phase-colored halo ring marking Today
             Modifier.drawWithCache {
-                val strokeWidth = 1.25.dp.toPx()
+                val glowWidth = 3.5.dp.toPx()
+                val strokeWidth = 1.5.dp.toPx()
+                val glowStroke = Stroke(width = glowWidth)
+                val crispStroke = Stroke(width = strokeWidth)
+                val corner = CornerRadius(cornerDp.toPx())
+                val inset = strokeWidth / 2f
+                onDrawWithContent {
+                    drawContent()
+                    drawRoundRect(
+                        color = visual.accentColor.copy(alpha = 0.28f),
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                        cornerRadius = corner,
+                        style = glowStroke
+                    )
+                    drawRoundRect(
+                        color = visual.accentColor.copy(alpha = 0.90f),
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                        cornerRadius = corner,
+                        style = crispStroke
+                    )
+                }
+            }
+        }
+        visual.isPredictedPeriod -> {
+            // Subtle dashed coral-rose contour distinguishing predicted from confirmed periods
+            Modifier.drawWithCache {
+                val strokeWidth = 1.2.dp.toPx()
                 val inset = strokeWidth / 2f
                 val dashStroke = Stroke(
                     width = strokeWidth,
@@ -647,7 +619,7 @@ private fun CalendarDayCell(
                 onDrawWithContent {
                     drawContent()
                     drawRoundRect(
-                        color = visual.borderColor,
+                        color = visual.accentColor.copy(alpha = 0.80f),
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2f, size.height - inset * 2f),
                         cornerRadius = corner,
@@ -656,9 +628,7 @@ private fun CalendarDayCell(
                 }
             }
         }
-        else -> {
-            Modifier.border(width = 1.dp, color = visual.borderColor, shape = shape)
-        }
+        else -> Modifier
     }
 
     Box(
@@ -681,16 +651,16 @@ private fun CalendarDayCell(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(visual.textColor)
+                    .background(visual.accentColor)
                     .align(Alignment.TopEnd)
             )
         }
         if (visual.dropletMode != DropletMode.NONE) {
             val isOutline = visual.dropletMode == DropletMode.OUTLINE
-            val dropColor = if (isOutline) visual.textColor else Color.White
+            val dropColor = if (isOutline) visual.textColor else visual.accentColor
             Box(
                 modifier = Modifier
-                    .size(10.dp)
+                    .size(9.5.dp)
                     .align(Alignment.BottomEnd)
                     .drawWithCache {
                         val w = size.width
@@ -717,17 +687,10 @@ private fun CalendarDayCell(
     }
 }
 
-private fun calendarBaseColor(info: DayClassification): Color = when {
-    info.isLoggedPeriod -> CyclePalette.RedPeriod
-    info.isPredictedPeriod -> CyclePalette.RedPredicted
-    info.fertility == FertilityStatus.FERTILE -> CyclePalette.GreenFertile
-    info.fertility == FertilityStatus.COULD_BE_FERTILE -> CyclePalette.YellowCouldBe
-    else -> CyclePalette.BlueNotFertile
+private fun calendarWashColor(info: DayClassification, isDark: Boolean): Color = when {
+    info.isLoggedPeriod -> if (isDark) CyclePalette.CalendarPeriodDark else CyclePalette.CalendarPeriodLight
+    info.isPredictedPeriod -> if (isDark) CyclePalette.CalendarPredictedDark else CyclePalette.CalendarPredictedLight
+    info.fertility == FertilityStatus.FERTILE -> if (isDark) CyclePalette.CalendarFertileDark else CyclePalette.CalendarFertileLight
+    info.fertility == FertilityStatus.COULD_BE_FERTILE -> if (isDark) CyclePalette.CalendarCouldBeDark else CyclePalette.CalendarCouldBeLight
+    else -> if (isDark) CyclePalette.CalendarNotFertileDark else CyclePalette.CalendarNotFertileLight
 }
-
-private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
-    red = lerpFloat(a.red, b.red, t),
-    green = lerpFloat(a.green, b.green, t),
-    blue = lerpFloat(a.blue, b.blue, t),
-    alpha = lerpFloat(a.alpha, b.alpha, t)
-)

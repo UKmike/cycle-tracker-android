@@ -31,11 +31,10 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:text="Not Fertile"
-            android:textColor="#38BDF8"
+            android:textColor="#67E8F9"
             android:textSize="11sp"
-            android:fontFamily="sans-serif-medium"
-            android:textStyle="bold"
-            android:letterSpacing="0.03" />
+            android:fontFamily="@font/google_sans_flex_bold"
+            android:letterSpacing="0.02" />
 
         <LinearLayout
             android:id="@+id/widget_full_days_row"
@@ -51,9 +50,9 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="--"
-                android:textColor="#38BDF8"
+                android:textColor="#67E8F9"
                 android:textSize="40sp"
-                android:fontFamily="sans-serif-black"
+                android:fontFamily="@font/google_sans_flex_extrabold"
                 android:fontFeatureSettings="tnum"
                 android:letterSpacing="-0.04"
                 android:includeFontPadding="false" />
@@ -66,10 +65,9 @@
                 android:layout_marginBottom="4dp"
                 android:maxLines="1"
                 android:text="days"
-                android:textColor="#38BDF8"
+                android:textColor="#67E8F9"
                 android:textSize="14sp"
-                android:fontFamily="sans-serif-medium"
-                android:textStyle="bold"
+                android:fontFamily="@font/google_sans_flex_semibold"
                 android:letterSpacing="-0.01" />
         </LinearLayout>
 
@@ -81,12 +79,12 @@
             android:visibility="gone"
             android:maxLines="1"
             android:text="--"
-            android:textColor="#38BDF8"
+            android:textColor="#67E8F9"
             android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="16sp"
             android:autoSizeMaxTextSize="28sp"
             android:autoSizeStepGranularity="1sp"
-            android:fontFamily="sans-serif-black"
+            android:fontFamily="@font/google_sans_flex_extrabold"
             android:fontFeatureSettings="tnum"
             android:letterSpacing="-0.04"
             android:includeFontPadding="false" />
@@ -99,13 +97,12 @@
             android:visibility="gone"
             android:maxLines="1"
             android:text="Days"
-            android:textColor="#38BDF8"
+            android:textColor="#67E8F9"
             android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="8sp"
             android:autoSizeMaxTextSize="12sp"
             android:autoSizeStepGranularity="1sp"
-            android:fontFamily="sans-serif-medium"
-            android:textStyle="bold"
+            android:fontFamily="@font/google_sans_flex_semibold"
             android:letterSpacing="0.02"
             android:includeFontPadding="false" />
 
@@ -119,9 +116,9 @@
             android:ellipsize="end"
             android:lineSpacingMultiplier="0.9"
             android:text="to next period"
-            android:textColor="#38BDF8"
+            android:textColor="#67E8F9"
             android:textSize="12sp"
-            android:fontFamily="sans-serif-medium" />
+            android:fontFamily="@font/google_sans_flex_medium" />
 
         <TextView
             android:id="@+id/widget_footer"
@@ -131,8 +128,9 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:text="Tap to open Maya"
-            android:textColor="#7DD3FC"
+            android:textColor="#A5F3FC"
             android:textSize="11sp"
+            android:fontFamily="@font/google_sans_flex_medium"
             android:fontFeatureSettings="tnum" />
 
     </LinearLayout>

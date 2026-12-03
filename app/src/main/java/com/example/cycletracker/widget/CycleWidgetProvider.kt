@@ -206,17 +206,17 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 statusLabel = "Likely Period"
             )
             info.fertility == FertilityStatus.FERTILE -> WidgetStyle(
-                textColor = CyclePalette.ARGB_GREEN_BRIGHT,
+                textColor = CyclePalette.ARGB_GREEN_LUMINOUS,
                 footerColor = CyclePalette.ARGB_WIDGET_FOOTER_FERTILE,
                 statusLabel = "Fertile"
             )
             info.fertility == FertilityStatus.COULD_BE_FERTILE -> WidgetStyle(
-                textColor = CyclePalette.ARGB_YELLOW_COULD_BE,
+                textColor = CyclePalette.ARGB_YELLOW_LUMINOUS,
                 footerColor = CyclePalette.ARGB_WIDGET_FOOTER_COULD_BE,
                 statusLabel = "Could Be Fertile"
             )
             else -> WidgetStyle(
-                textColor = CyclePalette.ARGB_BLUE_NOT_FERTILE,
+                textColor = CyclePalette.ARGB_BLUE_LUMINOUS,
                 footerColor = CyclePalette.ARGB_WIDGET_FOOTER_NOT_FERTILE,
                 statusLabel = "Not Fertile"
             )
@@ -657,14 +657,37 @@ class CycleWidgetProvider : AppWidgetProvider() {
             path2.lineTo(cardRect.right, cardRect.bottom)
             path2.close()
 
-            val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
             val r = Color.red(accentColor)
             val g = Color.green(accentColor)
             val b = Color.blue(accentColor)
-            wavePaint.color = Color.argb(22, r, g, b)
+
+            // Soft internal phase aura radiating from the lower-right tide
+            val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                shader = android.graphics.RadialGradient(
+                    cardRect.left + w * 0.72f,
+                    cardRect.top + h * 0.76f,
+                    max(w, h) * 0.75f,
+                    intArrayOf(Color.argb(42, r, g, b), Color.argb(14, r, g, b), Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(cardRect, auraPaint)
+
+            val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+            wavePaint.color = Color.argb(28, r, g, b)
             canvas.drawPath(path1, wavePaint)
-            wavePaint.color = Color.argb(14, r, g, b)
+            wavePaint.color = Color.argb(18, r, g, b)
             canvas.drawPath(path2, wavePaint)
+
+            // Delicate luminous crest stroke echoing the in-app Hero Card tide
+            val crestPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = (if (isCompact) 0.9f else 1.3f) * dp
+                color = Color.argb(88, r, g, b)
+            }
+            canvas.drawPath(path1, crestPaint)
         }
 
         private data class WidgetStyle(

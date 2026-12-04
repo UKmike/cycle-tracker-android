@@ -542,11 +542,18 @@ private fun CalendarDayCell(
     val bgModifier = if (visual.bgBrush != null) {
         Modifier.background(visual.bgBrush)
     } else {
-        Modifier.background(visual.bgColor)
+        Modifier.background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    visual.bgColor.copy(alpha = 0.94f),
+                    visual.bgColor.copy(alpha = 0.72f)
+                )
+            )
+        )
     }
 
-    // Radical Simplicity: resting cells have NO heavy borders; borders and luminous halos
-    // are reserved exclusively for Selected, Today, and Predicted Period dates.
+    // Subtle specular inner edge on resting cells so they feel like luminous tonal glass
+    // rather than flat blocks, while keeping focus halos exclusive to Selected, Today, and Predicted.
     val borderModifier = when {
         isSelected -> {
             // Crisp double-ring selection border (inner surface gap + high-contrast outer stroke)
@@ -628,7 +635,30 @@ private fun CalendarDayCell(
                 }
             }
         }
-        else -> Modifier
+        else -> {
+            Modifier.drawWithCache {
+                val strokeWidth = 0.75.dp.toPx()
+                val inset = strokeWidth / 2f
+                val corner = CornerRadius(cornerDp.toPx())
+                val rimStroke = Stroke(width = strokeWidth)
+                val rimBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        visual.accentColor.copy(alpha = 0.24f),
+                        visual.accentColor.copy(alpha = 0.05f)
+                    )
+                )
+                onDrawWithContent {
+                    drawContent()
+                    drawRoundRect(
+                        brush = rimBrush,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                        cornerRadius = corner,
+                        style = rimStroke
+                    )
+                }
+            }
+        }
     }
 
     Box(

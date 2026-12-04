@@ -481,13 +481,22 @@ class CycleWidgetProvider : AppWidgetProvider() {
             }
             canvas.drawRoundRect(cardRect, cardCorner, cardCorner, fillPaint)
 
-            // Subtle translucent tide silhouette clipped inside the card for visual kinship with the app
-            val cardClip = Path().apply {
-                addRoundRect(cardRect, cardCorner, cardCorner, Path.Direction.CW)
+            // Clip translucent tide silhouette & aura strictly inside the cycle perimeter ring
+            // so the wave never spills past the ring into the outer black border.
+            val hasRing = cycleColors.isNotEmpty()
+            val innerInset = if (hasRing) ringInset + strokeWidth / 2f else cardInset
+            val waveRect = RectF(innerInset, innerInset, w - innerInset, h - innerInset)
+            val waveCorner = if (hasRing) {
+                max(2f * dp, ringCorner - strokeWidth / 2f)
+            } else {
+                cardCorner
+            }
+            val waveClip = Path().apply {
+                addRoundRect(waveRect, waveCorner, waveCorner, Path.Direction.CW)
             }
             canvas.save()
-            canvas.clipPath(cardClip)
-            drawSubtleWaveSilhouette(canvas, cardRect, accentColor, isCompact, dp)
+            canvas.clipPath(waveClip)
+            drawSubtleWaveSilhouette(canvas, waveRect, accentColor, isCompact, dp)
             canvas.restore()
 
             // Frosted top-left glass sheen
@@ -640,17 +649,28 @@ class CycleWidgetProvider : AppWidgetProvider() {
             val base1 = cardRect.top + h * 0.72f
             val base2 = cardRect.top + h * 0.81f
             val path1 = Path().apply { moveTo(cardRect.left, cardRect.bottom) }
+            val crestPath = Path()
             val path2 = Path().apply { moveTo(cardRect.left, cardRect.bottom) }
 
             var x = 0f
+            var first = true
             while (x < w) {
                 val sec = cos(x * freq2) * amp2
-                path1.lineTo(cardRect.left + x, base1 + sin(x * freq1 + 0.6f) * amp + sec)
+                val y1 = base1 + sin(x * freq1 + 0.6f) * amp + sec
+                path1.lineTo(cardRect.left + x, y1)
+                if (first) {
+                    crestPath.moveTo(cardRect.left + x, y1)
+                    first = false
+                } else {
+                    crestPath.lineTo(cardRect.left + x, y1)
+                }
                 path2.lineTo(cardRect.left + x, base2 + sin(x * freq1 + 2.4f) * amp + sec)
                 x += stepPx
             }
             val endSec = cos(w * freq2) * amp2
-            path1.lineTo(cardRect.right, base1 + sin(w * freq1 + 0.6f) * amp + endSec)
+            val endY1 = base1 + sin(w * freq1 + 0.6f) * amp + endSec
+            path1.lineTo(cardRect.right, endY1)
+            crestPath.lineTo(cardRect.right, endY1)
             path1.lineTo(cardRect.right, cardRect.bottom)
             path1.close()
             path2.lineTo(cardRect.right, base2 + sin(w * freq1 + 2.4f) * amp + endSec)
@@ -687,7 +707,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 strokeWidth = (if (isCompact) 0.9f else 1.3f) * dp
                 color = Color.argb(88, r, g, b)
             }
-            canvas.drawPath(path1, crestPaint)
+            canvas.drawPath(crestPath, crestPaint)
         }
 
         private data class WidgetStyle(

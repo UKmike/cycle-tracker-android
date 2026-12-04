@@ -16,34 +16,37 @@ import kotlin.math.pow
 class CyclePaletteTest {
 
     @Test
-    fun hueShiftedBlendEliminatesMuddyMidpointsBetweenOpposingPhases() {
-        // Period Crimson (#E11D48) <-> Not Fertile Cyan (#38BDF8) must ignite into vibrant violet
-        val periodToBlue = CyclePalette.blendArgb(
-            CyclePalette.ARGB_RED_PERIOD,
-            CyclePalette.ARGB_BLUE_NOT_FERTILE,
-            0.5f
-        )
-        val violetHue = CyclePalette.rgbToHue(periodToBlue)
-        val violetSat = CyclePalette.rgbToSat(periodToBlue)
-        val violetVal = CyclePalette.rgbToVal(periodToBlue)
-        assertTrue("Expected electric violet hue (240..305), was $violetHue", violetHue in 240f..305f)
-        assertTrue("Expected vibrant saturation >= 0.70 (no muddy gray), was $violetSat", violetSat >= 0.70f)
-        assertTrue("Expected luminous value >= 0.85, was $violetVal", violetVal >= 0.85f)
-
-        // Not Fertile Cyan (#38BDF8) <-> Could Be Amber (#F59E0B) must stay vivid aqua-green (not chalky)
+    fun linearLightBlendAvoidsMisleadingGreenAndDarkBlueDetours() {
+        // Not Fertile Blue (#38BDF8) <-> Could Be Yellow (#F59E0B) must NOT turn green
         val blueToAmber = CyclePalette.blendArgb(
             CyclePalette.ARGB_BLUE_NOT_FERTILE,
             CyclePalette.ARGB_YELLOW_COULD_BE,
             0.5f
         )
-        assertTrue("Expected vibrant saturation >= 0.75, was ${CyclePalette.rgbToSat(blueToAmber)}",
-            CyclePalette.rgbToSat(blueToAmber) >= 0.75f)
-        assertTrue("Expected bright value >= 0.90, was ${CyclePalette.rgbToVal(blueToAmber)}",
-            CyclePalette.rgbToVal(blueToAmber) >= 0.90f)
+        val rBA = (blueToAmber ushr 16) and 0xFF
+        val gBA = (blueToAmber ushr 8) and 0xFF
+        val bBA = blueToAmber and 0xFF
+        assertTrue(
+            "Blue<->Yellow midpoint should not be green-dominant (R=$rBA, G=$gBA, B=$bBA)",
+            gBA <= max(rBA, bBA)
+        )
+        assertTrue("Blue<->Yellow midpoint should stay bright (V=${CyclePalette.rgbToVal(blueToAmber)})",
+            CyclePalette.rgbToVal(blueToAmber) >= 0.65f)
+
+        // Period Red (#E11D48) <-> Not Fertile Blue (#38BDF8) must stay bright without dipping into dark blue
+        val redToBlue = CyclePalette.blendArgb(
+            CyclePalette.ARGB_RED_PERIOD,
+            CyclePalette.ARGB_BLUE_NOT_FERTILE,
+            0.5f
+        )
+        val rRB = (redToBlue ushr 16) and 0xFF
+        assertTrue("Red<->Blue midpoint should keep warm red presence (R=$rRB)", rRB >= 140)
+        assertTrue("Red<->Blue midpoint should stay bright (V=${CyclePalette.rgbToVal(redToBlue)})",
+            CyclePalette.rgbToVal(redToBlue) >= 0.68f)
     }
 
     @Test
-    fun smoothCycleRingSamplingStaysVibrantAcrossFullCycle() {
+    fun smoothCycleRingSamplingStaysBrightAcrossFullCycle() {
         val starts = listOf(
             LocalDate.of(2026, 9, 1),
             LocalDate.of(2026, 9, 29),
@@ -57,10 +60,8 @@ class CyclePaletteTest {
         for (step in 0 until colors.size * 8) {
             val dayPos = colors.size * (step + 0.5f) / (colors.size * 8)
             val sampled = CyclePalette.sampleSmoothCycleColorArgb(colors, dayPos)
-            val sat = CyclePalette.rgbToSat(sampled)
             val value = CyclePalette.rgbToVal(sampled)
-            assertTrue("Step $step desaturated into mud (S=$sat)", sat >= 0.65f)
-            assertTrue("Step $step darkened into mud (V=$value)", value >= 0.70f)
+            assertTrue("Step $step darkened unexpectedly (V=$value)", value >= 0.65f)
         }
     }
 

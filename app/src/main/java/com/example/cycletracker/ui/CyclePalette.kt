@@ -11,13 +11,11 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Shared hue-shifted AI-era color palette, perceptual "1 + 1 = 3" cycle ring blending,
@@ -276,11 +274,10 @@ object CyclePalette {
     }
 
     /**
-     * Perceptual hue-shifted "1 + 1 = 3" color blend.
-     * For chromatic colors, rotates along the shortest vibrant hue arc and applies a subtle
-     * incandescent chroma/value lift at the midpoint so opposing phases (e.g., Crimson <-> Cyan)
-     * ignite into electric violet instead of desaturating into muddy gray/brown.
-     * Falls back to clean linear RGB blending when either endpoint is nearly achromatic.
+     * Physically-accurate gamma-2.0 linear-light RGB blend.
+     * Avoids both the dark dip of naive sRGB blending and the misleading hue-wheel detours
+     * of HSV blending (e.g., Blue <-> Yellow never passes through Fertile Green, and
+     * Red <-> Blue stays bright soft rose-lilac instead of dipping into dark blue).
      */
     fun blendArgb(a: Int, b: Int, t: Float = 0.5f): Int {
         val clampedT = t.coerceIn(0f, 1f)
@@ -291,31 +288,21 @@ object CyclePalette {
         val alpha = (((a ushr 24) and 0xFF) * inv + ((b ushr 24) and 0xFF) * clampedT)
             .roundToInt().coerceIn(0, 255)
 
-        val hA = rgbToHue(a)
-        val sA = rgbToSat(a)
-        val vA = rgbToVal(a)
-        val hB = rgbToHue(b)
-        val sB = rgbToSat(b)
-        val vB = rgbToVal(b)
+        val rA = ((a ushr 16) and 0xFF) / 255f
+        val gA = ((a ushr 8) and 0xFF) / 255f
+        val bA = (a and 0xFF) / 255f
+        val rB = ((b ushr 16) and 0xFF) / 255f
+        val gB = ((b ushr 8) and 0xFF) / 255f
+        val bB = (b and 0xFF) / 255f
 
-        if (sA < 0.08f || sB < 0.08f) {
-            return linearBlendRgb(a, b, clampedT, alpha)
-        }
+        val r = (kotlin.math.sqrt((rA * rA * inv + rB * rB * clampedT).coerceAtLeast(0f)) * 255f)
+            .roundToInt().coerceIn(0, 255)
+        val g = (kotlin.math.sqrt((gA * gA * inv + gB * gB * clampedT).coerceAtLeast(0f)) * 255f)
+            .roundToInt().coerceIn(0, 255)
+        val bl = (kotlin.math.sqrt((bA * bA * inv + bB * bB * clampedT).coerceAtLeast(0f)) * 255f)
+            .roundToInt().coerceIn(0, 255)
 
-        // Shortest angular delta on [0, 360)
-        var dh = hB - hA
-        if (dh > 180f) dh -= 360f
-        if (dh < -180f) dh += 360f
-        val h = ((hA + dh * clampedT) % 360f + 360f) % 360f
-
-        // Midpoint energy lift ("1 + 1 = 3") proportional to hue separation
-        val midWeight = 4f * clampedT * inv // peaks at 1.0 when t = 0.5
-        val hueSep = (abs(dh) / 180f).coerceIn(0f, 1f)
-        val lift = midWeight * hueSep
-        val s = (sA * inv + sB * clampedT + lift * 0.08f).coerceIn(0f, 0.96f)
-        val v = (vA * inv + vB * clampedT + lift * 0.06f).coerceIn(0f, 0.99f)
-
-        return hsvToArgb(alpha, h, s, v)
+        return (alpha shl 24) or (r shl 16) or (g shl 8) or bl
     }
 
     fun markerColorsArgb(phaseArgb: Int, nextPhaseArgb: Int? = null): Long {
@@ -355,23 +342,22 @@ object CyclePalette {
     fun unpackDot(packed: Long): Int = packed.toInt()
 
     /**
-     * Pure-Kotlin raised-cosine perceptual hue-shifted color blender over primitive [IntArray]
+     * Pure-Kotlin raised-cosine gamma-2.0 linear-light color blender over primitive [IntArray]
      * ARGB colors (works identically on Android and JVM unit tests with zero heap allocations).
-     * Uses circular hue averaging so adjacent cycle phases transition through vibrant
-     * neighboring spectrums (e.g. Crimson -> Electric Violet -> Cyan) without muddy gray seams.
+     * Keeps each cycle phase vivid and transitions smoothly without introducing misleading
+     * intermediate hues (such as green between blue and yellow, or dark blue between red and blue).
      */
     fun sampleSmoothCycleColorArgb(
         colors: IntArray,
         dayPos: Float,
-        blendRadius: Float = 1.6f
+        blendRadius: Float = 1.15f
     ): Int {
         val count = colors.size
         if (count == 0) return 0
         var wSum = 0f
-        var cosSum = 0f
-        var sinSum = 0f
-        var sSum = 0f
-        var vSum = 0f
+        var r2Sum = 0f
+        var g2Sum = 0f
+        var b2Sum = 0f
         val startIdx = max(0, (dayPos - blendRadius).toInt())
         val endIdx = min(count - 1, (dayPos + blendRadius).toInt() + 1)
         for (i in startIdx..endIdx) {
@@ -380,63 +366,21 @@ object CyclePalette {
             if (dist <= blendRadius) {
                 val weight = 0.5f * (1f + cos((PI * dist / blendRadius).toFloat()))
                 val c = colors[i]
-                val hueRad = rgbToHue(c) * (PI / 180.0)
-                cosSum += (cos(hueRad) * weight).toFloat()
-                sinSum += (sin(hueRad) * weight).toFloat()
-                sSum += rgbToSat(c) * weight
-                vSum += rgbToVal(c) * weight
+                val r = ((c ushr 16) and 0xFF) / 255f
+                val g = ((c ushr 8) and 0xFF) / 255f
+                val b = (c and 0xFF) / 255f
+                r2Sum += r * r * weight
+                g2Sum += g * g * weight
+                b2Sum += b * b * weight
                 wSum += weight
             }
         }
         if (wSum <= 0f) return colors[dayPos.toInt().coerceIn(0, count - 1)]
 
-        val resultant = hypot(cosSum, sinSum)
-        val hueDeg = if (resultant > 1e-4f) {
-            val deg = (atan2(sinSum.toDouble(), cosSum.toDouble()) * (180.0 / PI)).toFloat()
-            ((deg % 360f) + 360f) % 360f
-        } else {
-            rgbToHue(colors[dayPos.toInt().coerceIn(0, count - 1)])
-        }
-
-        // Collision metric [0..1] peaks when distinct hues overlap, adding a subtle
-        // "1 + 1 = 3" bioluminescent vibrancy boost at phase transitions.
-        val collision = (1f - resultant / wSum).coerceIn(0f, 1f)
-        val s = (sSum / wSum + collision * 0.08f).coerceIn(0f, 0.96f)
-        val v = (vSum / wSum + collision * 0.06f).coerceIn(0f, 0.99f)
-        return hsvToArgb(0xFF, hueDeg, s, v)
-    }
-
-    private fun linearBlendRgb(a: Int, b: Int, t: Float, alpha: Int): Int {
-        val inv = 1f - t
-        val r = (((a ushr 16) and 0xFF) * inv + ((b ushr 16) and 0xFF) * t).roundToInt().coerceIn(0, 255)
-        val g = (((a ushr 8) and 0xFF) * inv + ((b ushr 8) and 0xFF) * t).roundToInt().coerceIn(0, 255)
-        val bl = ((a and 0xFF) * inv + (b and 0xFF) * t).roundToInt().coerceIn(0, 255)
-        return (alpha shl 24) or (r shl 16) or (g shl 8) or bl
-    }
-
-    internal fun rgbToHue(argb: Int): Float {
-        val r = ((argb ushr 16) and 0xFF) / 255f
-        val g = ((argb ushr 8) and 0xFF) / 255f
-        val b = (argb and 0xFF) / 255f
-        val mx = max(r, max(g, b))
-        val mn = min(r, min(g, b))
-        val d = mx - mn
-        if (d < 1e-5f) return 0f
-        val h = when (mx) {
-            r -> ((g - b) / d) % 6f
-            g -> (b - r) / d + 2f
-            else -> (r - g) / d + 4f
-        } * 60f
-        return ((h % 360f) + 360f) % 360f
-    }
-
-    internal fun rgbToSat(argb: Int): Float {
-        val r = ((argb ushr 16) and 0xFF) / 255f
-        val g = ((argb ushr 8) and 0xFF) / 255f
-        val b = (argb and 0xFF) / 255f
-        val mx = max(r, max(g, b))
-        val mn = min(r, min(g, b))
-        return if (mx < 1e-5f) 0f else (mx - mn) / mx
+        val r = (kotlin.math.sqrt((r2Sum / wSum).coerceAtLeast(0f)) * 255f).roundToInt().coerceIn(0, 255)
+        val g = (kotlin.math.sqrt((g2Sum / wSum).coerceAtLeast(0f)) * 255f).roundToInt().coerceIn(0, 255)
+        val bl = (kotlin.math.sqrt((b2Sum / wSum).coerceAtLeast(0f)) * 255f).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or bl
     }
 
     internal fun rgbToVal(argb: Int): Float {
@@ -444,23 +388,5 @@ object CyclePalette {
         val g = ((argb ushr 8) and 0xFF) / 255f
         val b = (argb and 0xFF) / 255f
         return max(r, max(g, b))
-    }
-
-    private fun hsvToArgb(alpha: Int, h: Float, s: Float, v: Float): Int {
-        val c = v * s
-        val x = c * (1f - abs(((h / 60f) % 2f) - 1f))
-        val m = v - c
-        val (rf, gf, bf) = when {
-            h < 60f -> Triple(c, x, 0f)
-            h < 120f -> Triple(x, c, 0f)
-            h < 180f -> Triple(0f, c, x)
-            h < 240f -> Triple(0f, x, c)
-            h < 300f -> Triple(x, 0f, c)
-            else -> Triple(c, 0f, x)
-        }
-        val r = ((rf + m) * 255f).roundToInt().coerceIn(0, 255)
-        val g = ((gf + m) * 255f).roundToInt().coerceIn(0, 255)
-        val bl = ((bf + m) * 255f).roundToInt().coerceIn(0, 255)
-        return ((alpha and 0xFF) shl 24) or (r shl 16) or (g shl 8) or bl
     }
 }

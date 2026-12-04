@@ -138,8 +138,7 @@ private data class HeroPhaseTokens(
 )
 
 /**
- * Dominant crimson-rose overlapping twin-petal heart brand mark with a "1 + 1 = 3"
- * luminous center intersection bloom, matching the adaptive launcher icon.
+ * Dominant crimson-rose luminous heart brand mark matching the adaptive launcher icon.
  */
 @Composable
 internal fun MayaLogo(modifier: Modifier = Modifier) {
@@ -152,7 +151,7 @@ internal fun MayaLogo(modifier: Modifier = Modifier) {
             val auraBrush = Brush.radialGradient(
                 colors = listOf(
                     Color(0x55FF7597),
-                    Color(0x22E879F9),
+                    Color(0x1AFF6B8B),
                     Color.Transparent
                 ),
                 center = center,
@@ -165,52 +164,35 @@ internal fun MayaLogo(modifier: Modifier = Modifier) {
             fun px(v: Float) = (v - 20f) * sx
             fun py(v: Float) = (v - 20f) * sy
 
-            val leftPetal = Path().apply {
+            val heart = Path().apply {
                 moveTo(px(54f), py(79f))
                 cubicTo(px(41f), py(72f), px(28f), py(60f), px(28f), py(46.5f))
                 cubicTo(px(28f), py(36f), px(36f), py(29.5f), px(45f), py(30.5f))
-                cubicTo(px(55f), py(31.6f), px(62f), py(40.5f), px(62f), py(53.5f))
-                cubicTo(px(62f), py(64.5f), px(58.5f), py(73.5f), px(54f), py(79f))
-                close()
-            }
-            val rightPetal = Path().apply {
-                moveTo(px(54f), py(79f))
-                cubicTo(px(67f), py(72f), px(80f), py(60f), px(80f), py(46.5f))
-                cubicTo(px(80f), py(36f), px(72f), py(29.5f), px(63f), py(30.5f))
-                cubicTo(px(53f), py(31.6f), px(46f), py(40.5f), px(46f), py(53.5f))
-                cubicTo(px(46f), py(64.5f), px(49.5f), py(73.5f), px(54f), py(79f))
-                close()
-            }
-            val centerLens = Path().apply {
-                moveTo(px(54f), py(37.8f))
-                cubicTo(px(59.2f), py(42.5f), px(62f), py(48.2f), px(62f), py(53.8f))
-                cubicTo(px(62f), py(64.2f), px(58.5f), py(73.2f), px(54f), py(79f))
-                cubicTo(px(49.5f), py(73.2f), px(46f), py(64.2f), px(46f), py(53.8f))
-                cubicTo(px(46f), py(48.2f), px(48.8f), py(42.5f), px(54f), py(37.8f))
+                cubicTo(px(49.5f), py(31f), px(52.5f), py(33.8f), px(54f), py(37.2f))
+                cubicTo(px(55.5f), py(33.8f), px(58.5f), py(31f), px(63f), py(30.5f))
+                cubicTo(px(72f), py(29.5f), px(80f), py(36f), px(80f), py(46.5f))
+                cubicTo(px(80f), py(60f), px(67f), py(72f), px(54f), py(79f))
                 close()
             }
 
-            val leftBrush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFF7597), Color(0xFFFF4D6D), CyclePalette.RedPeriod),
-                start = Offset(px(30f), py(30f)),
-                end = Offset(px(60f), py(78f))
-            )
-            val rightBrush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFF8FA3), Color(0xFFF43F5E), Color(0xFFBE123C)),
-                start = Offset(px(78f), py(30f)),
-                end = Offset(px(48f), py(78f))
-            )
-            val lensBrush = Brush.verticalGradient(
-                colors = listOf(Color(0xFFFFBEA8), Color(0xFFFF85B3), Color(0xFFD946EF)),
-                startY = py(38f),
-                endY = py(79f)
+            val highlight = Path().apply {
+                moveTo(px(35.5f), py(43f))
+                cubicTo(px(36.8f), py(38.2f), px(41.2f), py(35.6f), px(46f), py(36.2f))
+                cubicTo(px(42.4f), py(37.8f), px(39.2f), py(40.8f), px(37.8f), py(45.2f))
+                cubicTo(px(36.4f), py(44.8f), px(35.3f), py(44f), px(35.5f), py(43f))
+                close()
+            }
+
+            val heartBrush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFF8FA3), Color(0xFFFF4D6D), Color(0xFFD91645)),
+                start = Offset(px(32f), py(30f)),
+                end = Offset(px(76f), py(79f))
             )
 
             onDrawBehind {
                 drawCircle(brush = auraBrush, radius = size.minDimension * 0.55f, center = center)
-                drawPath(path = leftPetal, brush = leftBrush, alpha = 0.92f)
-                drawPath(path = rightPetal, brush = rightBrush, alpha = 0.88f)
-                drawPath(path = centerLens, brush = lensBrush)
+                drawPath(path = heart, brush = heartBrush)
+                drawPath(path = highlight, color = Color(0xFFFFF0F5), alpha = 0.38f)
             }
         }
     )

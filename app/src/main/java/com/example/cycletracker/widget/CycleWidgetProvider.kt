@@ -16,10 +16,11 @@ import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.res.ResourcesCompat
 import com.example.cycletracker.MainActivity
 import com.example.cycletracker.R
 import com.example.cycletracker.data.CycleRepository
@@ -322,55 +323,6 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 max(minHeightDp, 56)
             )
 
-            val bgBitmap = renderWidgetBackgroundBitmap(
-                context = context,
-                widthDp = portraitWidthDp,
-                heightDp = portraitHeightDp,
-                isCompact = isCompact1x1,
-                accentColor = style.textColor,
-                cycleColors = batch.cycleColors,
-                todayInfo = info,
-                midStageTransition = batch.midStageTransition
-            )
-            views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
-
-            views.setTextColor(R.id.widget_status_badge, style.textColor)
-            views.setTextColor(R.id.widget_days_number, style.textColor)
-            views.setTextColor(R.id.widget_days_unit, style.textColor)
-            views.setTextColor(R.id.widget_compact_days_number, style.textColor)
-            views.setTextColor(R.id.widget_compact_unit, style.textColor)
-            views.setTextColor(R.id.widget_subtitle, style.textColor)
-            views.setTextColor(R.id.widget_footer, style.footerColor)
-
-            // Adapt layout density for 1x1 (auto-sizing compact text) vs larger sizes
-            val metrics = context.resources.displayMetrics
-            if (isCompact1x1) {
-                val padPx = TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP, 10f, metrics
-                ).toInt()
-                views.setViewPadding(R.id.widget_content, padPx, padPx, padPx, padPx)
-                views.setViewVisibility(R.id.widget_status_badge, View.GONE)
-                views.setViewVisibility(R.id.widget_full_days_row, View.GONE)
-                views.setViewVisibility(R.id.widget_compact_days_number, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_compact_unit, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_subtitle, View.GONE)
-                views.setViewVisibility(R.id.widget_footer, View.GONE)
-            } else {
-                val padPx = TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP, 20f, metrics
-                ).toInt()
-                views.setViewPadding(R.id.widget_content, padPx, padPx, padPx, padPx)
-                views.setViewVisibility(R.id.widget_status_badge, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_full_days_row, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_compact_days_number, View.GONE)
-                views.setViewVisibility(R.id.widget_compact_unit, View.GONE)
-                views.setViewVisibility(R.id.widget_subtitle, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_footer, View.VISIBLE)
-                views.setTextViewTextSize(R.id.widget_days_number, TypedValue.COMPLEX_UNIT_SP, 42f)
-                views.setTextViewTextSize(R.id.widget_days_unit, TypedValue.COMPLEX_UNIT_SP, 14f)
-                views.setTextViewTextSize(R.id.widget_subtitle, TypedValue.COMPLEX_UNIT_SP, 12f)
-            }
-
             val badgeText: String
             val numberText: String
             val unitText: String
@@ -405,16 +357,37 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 footerText = "Day ${info.cycleDay} • Next ${info.nextPeriodDate.format(CyclePalette.SHORT_DATE_FMT)}"
             }
 
-            views.setTextViewText(R.id.widget_status_badge, badgeText)
-            if (isCompact1x1) {
-                views.setTextViewText(R.id.widget_compact_days_number, numberText)
-                views.setTextViewText(R.id.widget_compact_unit, compactUnitText)
-            } else {
-                views.setTextViewText(R.id.widget_days_number, numberText)
-                views.setTextViewText(R.id.widget_days_unit, unitText)
-                views.setTextViewText(R.id.widget_subtitle, subtitleText)
-                views.setTextViewText(R.id.widget_footer, footerText)
-            }
+            val textContent = WidgetTextContent(
+                badgeText = badgeText,
+                numberText = numberText,
+                unitText = unitText,
+                compactUnitText = compactUnitText,
+                subtitleText = subtitleText,
+                footerText = footerText,
+                textColor = style.textColor,
+                footerColor = style.footerColor
+            )
+
+            val bgBitmap = renderWidgetBackgroundBitmap(
+                context = context,
+                widthDp = portraitWidthDp,
+                heightDp = portraitHeightDp,
+                isCompact = isCompact1x1,
+                accentColor = style.textColor,
+                cycleColors = batch.cycleColors,
+                todayInfo = info,
+                midStageTransition = batch.midStageTransition,
+                textContent = textContent
+            )
+            views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
+
+            // Hide RemoteViews TextViews because launchers cannot reliably load bundled app
+            // TTF fonts in XML; the exact Google Sans Flex text is rendered onto bgBitmap above.
+            views.setViewVisibility(R.id.widget_content, View.GONE)
+            views.setContentDescription(
+                R.id.widget_root,
+                "$badgeText. $numberText $unitText $subtitleText. $footerText"
+            )
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
             bgBitmap.recycle()
@@ -428,11 +401,12 @@ class CycleWidgetProvider : AppWidgetProvider() {
             accentColor: Int,
             cycleColors: IntArray,
             todayInfo: DayClassification,
-            midStageTransition: CyclePalette.MidStageTransition?
+            midStageTransition: CyclePalette.MidStageTransition?,
+            textContent: WidgetTextContent
         ): Bitmap {
             val density = context.resources.displayMetrics.density
-            // Cap bitmap dimensions to keep RemoteViews memory low while staying crisp
-            val maxDim = 600f
+            // Cap bitmap dimensions for sharp Google Sans Flex text while keeping IPC memory low
+            val maxDim = 720f
             val rawW = widthDp * density
             val rawH = heightDp * density
             val scale = min(1f, maxDim / max(rawW, rawH))
@@ -626,7 +600,200 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 }
             }
 
+            // 3. Draw bundled Google Sans Flex text cleanly inside the cycle perimeter ring
+            drawWidgetTextContent(
+                context = context,
+                canvas = canvas,
+                bounds = waveRect,
+                isCompact = isCompact,
+                dp = dp,
+                content = textContent
+            )
+
             return bitmap
+        }
+
+        private fun drawWidgetTextContent(
+            context: Context,
+            canvas: Canvas,
+            bounds: RectF,
+            isCompact: Boolean,
+            dp: Float,
+            content: WidgetTextContent
+        ) {
+            val tfExtraBold = ResourcesCompat.getFont(context, R.font.google_sans_flex_extrabold)
+                ?: Typeface.DEFAULT_BOLD
+            val tfBold = ResourcesCompat.getFont(context, R.font.google_sans_flex_bold)
+                ?: Typeface.DEFAULT_BOLD
+            val tfSemiBold = ResourcesCompat.getFont(context, R.font.google_sans_flex_semibold)
+                ?: Typeface.DEFAULT_BOLD
+            val tfMedium = ResourcesCompat.getFont(context, R.font.google_sans_flex_medium)
+                ?: Typeface.DEFAULT
+
+            val pad = (if (isCompact) 4f else 8f) * dp
+            val availW = (bounds.width() - pad * 2f).coerceAtLeast(16f)
+            val availH = (bounds.height() - pad * 2f).coerceAtLeast(16f)
+            val cx = bounds.centerX()
+            val cy = bounds.centerY()
+            val textFlags = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG
+
+            if (isCompact) {
+                val numPaint = Paint(textFlags).apply {
+                    typeface = tfExtraBold
+                    color = content.textColor
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = -0.04f
+                    fontFeatureSettings = "tnum"
+                }
+                val unitPaint = Paint(textFlags).apply {
+                    typeface = tfSemiBold
+                    color = content.textColor
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.02f
+                }
+
+                var numSize = 26f * dp
+                var unitSize = 10.5f * dp
+                numPaint.textSize = numSize
+                unitPaint.textSize = unitSize
+
+                val maxTextW = max(numPaint.measureText(content.numberText), unitPaint.measureText(content.compactUnitText))
+                val rawH = (numPaint.descent() - numPaint.ascent()) + 2f * dp + (unitPaint.descent() - unitPaint.ascent())
+                val fit = min(1f, min(availW / max(1f, maxTextW), availH / max(1f, rawH)))
+                numSize *= fit
+                unitSize *= fit
+                numPaint.textSize = numSize
+                unitPaint.textSize = unitSize
+
+                val numH = -numPaint.ascent()
+                val unitH = -unitPaint.ascent() + unitPaint.descent()
+                val gap = 2.5f * dp * fit
+                val totalH = numH + gap + unitH
+                val topY = cy - totalH / 2f
+
+                canvas.drawText(content.numberText, cx, topY + numH, numPaint)
+                canvas.drawText(content.compactUnitText, cx, topY + numH + gap - unitPaint.ascent(), unitPaint)
+                return
+            }
+
+            // Standard (4x2 / larger) widget layout matching in-app Hero Card typography
+            val badgePaint = Paint(textFlags).apply {
+                typeface = tfBold
+                color = content.textColor
+                textSize = 11f * dp
+                textAlign = Paint.Align.CENTER
+                letterSpacing = 0.02f
+            }
+            val numPaint = Paint(textFlags).apply {
+                typeface = tfExtraBold
+                color = content.textColor
+                textSize = 42f * dp
+                letterSpacing = -0.04f
+                fontFeatureSettings = "tnum"
+            }
+            val unitPaint = Paint(textFlags).apply {
+                typeface = tfSemiBold
+                color = content.textColor
+                textSize = 14.5f * dp
+                letterSpacing = -0.01f
+            }
+            val subPaint = Paint(textFlags).apply {
+                typeface = tfMedium
+                color = content.textColor
+                textSize = 12f * dp
+                textAlign = Paint.Align.CENTER
+            }
+            val footerPaint = Paint(textFlags).apply {
+                typeface = tfMedium
+                color = content.footerColor
+                textSize = 11f * dp
+                textAlign = Paint.Align.CENTER
+                fontFeatureSettings = "tnum"
+            }
+
+            fun measureFit(scaleFactor: Float): Float {
+                val s = scaleFactor
+                badgePaint.textSize = 11f * dp * s
+                numPaint.textSize = 42f * dp * s
+                unitPaint.textSize = 14.5f * dp * s
+                subPaint.textSize = 12f * dp * s
+                footerPaint.textSize = 11f * dp * s
+
+                val badgePadH = 10f * dp * s
+                val badgePadV = 3f * dp * s
+                val badgeW = badgePaint.measureText(content.badgeText) + badgePadH * 2f
+                val badgeH = (badgePaint.descent() - badgePaint.ascent()) + badgePadV * 2f
+                val numGap = 5f * dp * s
+                val countW = numPaint.measureText(content.numberText) + numGap + unitPaint.measureText(content.unitText)
+                val countH = -numPaint.ascent()
+                val subW = subPaint.measureText(content.subtitleText)
+                val subH = subPaint.descent() - subPaint.ascent()
+                val footW = footerPaint.measureText(content.footerText)
+                val footH = footerPaint.descent() - footerPaint.ascent()
+
+                val maxW = max(max(badgeW, countW), max(subW, footW))
+                val totalH = badgeH + 5f * dp * s + countH + 2f * dp * s + subH + 4f * dp * s + footH
+                return min(availW / max(1f, maxW), availH / max(1f, totalH))
+            }
+
+            val fit = min(1f, measureFit(1f))
+            // Apply final scaled sizes
+            badgePaint.textSize = 11f * dp * fit
+            numPaint.textSize = 42f * dp * fit
+            unitPaint.textSize = 14.5f * dp * fit
+            subPaint.textSize = 12f * dp * fit
+            footerPaint.textSize = 11f * dp * fit
+
+            val badgePadH = 10f * dp * fit
+            val badgePadV = 3f * dp * fit
+            val badgeTextW = badgePaint.measureText(content.badgeText)
+            val badgeW = badgeTextW + badgePadH * 2f
+            val badgeH = (badgePaint.descent() - badgePaint.ascent()) + badgePadV * 2f
+            val numW = numPaint.measureText(content.numberText)
+            val unitW = unitPaint.measureText(content.unitText)
+            val numGap = 5f * dp * fit
+            val countW = numW + numGap + unitW
+            val countH = -numPaint.ascent()
+            val subH = subPaint.descent() - subPaint.ascent()
+            val footH = footerPaint.descent() - footerPaint.ascent()
+
+            val gap1 = 5f * dp * fit
+            val gap2 = 2f * dp * fit
+            val gap3 = 4f * dp * fit
+            val totalH = badgeH + gap1 + countH + gap2 + subH + gap3 + footH
+            var y = cy - totalH / 2f
+
+            // 1. Translucent status pill badge
+            val pillRect = RectF(cx - badgeW / 2f, y, cx + badgeW / 2f, y + badgeH)
+            val pillRadius = badgeH / 2f
+            val pillFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.argb(24, 255, 255, 255)
+            }
+            val pillStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1f * dp * fit
+                color = Color.argb(36, 255, 255, 255)
+            }
+            canvas.drawRoundRect(pillRect, pillRadius, pillRadius, pillFillPaint)
+            canvas.drawRoundRect(pillRect, pillRadius, pillRadius, pillStrokePaint)
+            val badgeBaseline = pillRect.top + badgePadV - badgePaint.ascent()
+            canvas.drawText(content.badgeText, cx, badgeBaseline, badgePaint)
+            y += badgeH + gap1
+
+            // 2. Large countdown number + unit
+            val countBaseline = y + countH
+            val rowLeft = cx - countW / 2f
+            canvas.drawText(content.numberText, rowLeft, countBaseline, numPaint)
+            canvas.drawText(content.unitText, rowLeft + numW + numGap, countBaseline - 2f * dp * fit, unitPaint)
+            y += countH + gap2
+
+            // 3. Subtitle
+            canvas.drawText(content.subtitleText, cx, y - subPaint.ascent(), subPaint)
+            y += subH + gap3
+
+            // 4. Footer
+            canvas.drawText(content.footerText, cx, y - footerPaint.ascent(), footerPaint)
         }
 
         private fun drawSubtleWaveSilhouette(
@@ -714,6 +881,17 @@ class CycleWidgetProvider : AppWidgetProvider() {
             val textColor: Int,
             val footerColor: Int,
             val statusLabel: String
+        )
+
+        private data class WidgetTextContent(
+            val badgeText: String,
+            val numberText: String,
+            val unitText: String,
+            val compactUnitText: String,
+            val subtitleText: String,
+            val footerText: String,
+            val textColor: Int,
+            val footerColor: Int
         )
 
         private class WidgetBatchData(

@@ -1,5 +1,6 @@
 package com.example.cycletracker.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +92,7 @@ private data class DayCellVisual(
     val date: LocalDate,
     val dayNum: Int,
     val bgColor: Color,
+    val glowColor: Color,
     val bgBrush: Brush?,
     val accentColor: Color,
     val textColor: Color,
@@ -175,8 +177,20 @@ internal fun CalendarCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                val todayButtonBg = MaterialTheme.colorScheme.surfaceContainerHigh
-                val todayButtonFg = MaterialTheme.colorScheme.onSurface
+                val todayButtonBg = if (isDark) Color(0xFF202536) else Color(0xFFF3F6FF)
+                val todayButtonFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+                val todayIconTint = if (isDark) CyclePalette.BlueLuminous else CyclePalette.RedPeriod
+                val todayRimBrush = remember(isDark) {
+                    val alpha = if (isDark) 0.65f else 0.55f
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            CyclePalette.RedLuminous.copy(alpha = alpha),
+                            CyclePalette.MagentaGlow.copy(alpha = alpha),
+                            CyclePalette.BlueLuminous.copy(alpha = alpha),
+                            CyclePalette.GreenMintGlow.copy(alpha = alpha)
+                        )
+                    )
+                }
                 Surface(
                     onClick = {
                         onToday()
@@ -202,24 +216,25 @@ internal fun CalendarCard(
                         }
                     },
                     shape = TodayPillShape,
-                    color = todayButtonBg
+                    color = todayButtonBg,
+                    border = BorderStroke(1.dp, todayRimBrush)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = MayaIcons.Today,
                             contentDescription = null,
-                            tint = todayButtonFg,
-                            modifier = Modifier.size(13.dp)
+                            tint = todayIconTint,
+                            modifier = Modifier.size(13.5.dp)
                         )
                         Text(
                             text = "Today",
                             fontFamily = MayaFontFamily,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             color = todayButtonFg
                         )
                     }
@@ -400,43 +415,50 @@ private fun MonthSection(
             val nextInfo = classifications[idx + 2]
 
             val bgColor: Color
+            val glowColor: Color
             val accentColor: Color
             val textColor: Color
             when {
                 !model.hasData -> {
                     bgColor = neutralCellBg
+                    glowColor = neutralCellBg
                     accentColor = onSurfaceColor
                     textColor = onSurfaceColor
                 }
                 info.isLoggedPeriod -> {
                     bgColor = if (isDark) CyclePalette.CalendarPeriodDark else CyclePalette.CalendarPeriodLight
-                    accentColor = if (isDark) CyclePalette.RedLuminous else CyclePalette.RedPeriod
+                    glowColor = if (isDark) CyclePalette.CalendarPeriodGlowDark else CyclePalette.CalendarPeriodGlowLight
+                    accentColor = Color.White
                     textColor = if (isDark) CyclePalette.CalendarPeriodTextDark else CyclePalette.CalendarPeriodTextLight
                 }
                 info.isPredictedPeriod -> {
                     bgColor = if (isDark) CyclePalette.CalendarPredictedDark else CyclePalette.CalendarPredictedLight
+                    glowColor = if (isDark) CyclePalette.CalendarPredictedGlowDark else CyclePalette.CalendarPredictedGlowLight
                     accentColor = if (isDark) CyclePalette.CalendarPredictedBorderDark else CyclePalette.CalendarPredictedBorderLight
                     textColor = if (isDark) CyclePalette.CalendarPredictedTextDark else CyclePalette.CalendarPredictedTextLight
                 }
                 info.fertility == FertilityStatus.FERTILE -> {
                     bgColor = if (isDark) CyclePalette.CalendarFertileDark else CyclePalette.CalendarFertileLight
-                    accentColor = if (isDark) CyclePalette.GreenLuminous else CyclePalette.GreenFertile
+                    glowColor = if (isDark) CyclePalette.CalendarFertileGlowDark else CyclePalette.CalendarFertileGlowLight
+                    accentColor = CyclePalette.GreenDark
                     textColor = if (isDark) CyclePalette.CalendarFertileTextDark else CyclePalette.CalendarFertileTextLight
                 }
                 info.fertility == FertilityStatus.COULD_BE_FERTILE -> {
                     bgColor = if (isDark) CyclePalette.CalendarCouldBeDark else CyclePalette.CalendarCouldBeLight
-                    accentColor = if (isDark) CyclePalette.YellowLuminous else CyclePalette.YellowDeep
+                    glowColor = if (isDark) CyclePalette.CalendarCouldBeGlowDark else CyclePalette.CalendarCouldBeGlowLight
+                    accentColor = CyclePalette.YellowDeep
                     textColor = if (isDark) CyclePalette.CalendarCouldBeTextDark else CyclePalette.CalendarCouldBeTextLight
                 }
                 else -> {
                     bgColor = if (isDark) CyclePalette.CalendarNotFertileDark else CyclePalette.CalendarNotFertileLight
-                    accentColor = if (isDark) CyclePalette.BlueLuminous else CyclePalette.BlueDeep
+                    glowColor = if (isDark) CyclePalette.CalendarNotFertileGlowDark else CyclePalette.CalendarNotFertileGlowLight
+                    accentColor = CyclePalette.BlueDeep
                     textColor = if (isDark) CyclePalette.CalendarNotFertileTextDark else CyclePalette.CalendarNotFertileTextLight
                 }
             }
 
             // Hue-shifted smooth transitions only on boundary cells (~25% of cells), keeping
-            // solid fills elsewhere to avoid unnecessary LinearGradient GPU shader allocations.
+            // solid/vertical-glow fills elsewhere to avoid extra shader work.
             val bgBrush: Brush? = if (!model.hasData) {
                 null
             } else {
@@ -448,12 +470,12 @@ private fun MonthSection(
                 val leftColor = if (sharpLeft || prevColor == bgColor) {
                     bgColor
                 } else {
-                    Color(CyclePalette.blendArgb(bgColor.toArgb(), prevColor.toArgb(), 0.32f))
+                    Color(CyclePalette.blendArgb(bgColor.toArgb(), prevColor.toArgb(), 0.34f))
                 }
                 val rightColor = if (sharpRight || nextColor == bgColor) {
                     bgColor
                 } else {
-                    Color(CyclePalette.blendArgb(bgColor.toArgb(), nextColor.toArgb(), 0.32f))
+                    Color(CyclePalette.blendArgb(bgColor.toArgb(), nextColor.toArgb(), 0.34f))
                 }
                 if (leftColor == bgColor && rightColor == bgColor) {
                     null
@@ -472,6 +494,7 @@ private fun MonthSection(
                 date = info.date,
                 dayNum = idx + 1,
                 bgColor = bgColor,
+                glowColor = glowColor,
                 bgBrush = bgBrush,
                 accentColor = accentColor,
                 textColor = textColor,
@@ -544,21 +567,17 @@ private fun CalendarDayCell(
     } else {
         Modifier.background(
             Brush.verticalGradient(
-                colors = listOf(
-                    visual.bgColor.copy(alpha = 0.94f),
-                    visual.bgColor.copy(alpha = 0.72f)
-                )
+                colors = listOf(visual.glowColor, visual.bgColor)
             )
         )
     }
 
-    // Subtle specular inner edge on resting cells so they feel like luminous tonal glass
-    // rather than flat blocks, while keeping focus halos exclusive to Selected, Today, and Predicted.
+    // Crisp luminous top-edge sheen on bright cells, reserving strong rings for Selected, Today, and Predicted.
     val borderModifier = when {
         isSelected -> {
             // Crisp double-ring selection border (inner surface gap + high-contrast outer stroke)
             Modifier.drawWithCache {
-                val outerWidth = 2.dp.toPx()
+                val outerWidth = 2.25.dp.toPx()
                 val innerWidth = 1.5.dp.toPx()
                 val outerStroke = Stroke(width = outerWidth)
                 val innerStroke = Stroke(width = innerWidth)
@@ -586,10 +605,10 @@ private fun CalendarDayCell(
             }
         }
         isToday -> {
-            // Soft luminous phase-colored halo ring marking Today
+            // Crisp high-contrast luminous ring marking Today
             Modifier.drawWithCache {
                 val glowWidth = 3.5.dp.toPx()
-                val strokeWidth = 1.5.dp.toPx()
+                val strokeWidth = 1.6.dp.toPx()
                 val glowStroke = Stroke(width = glowWidth)
                 val crispStroke = Stroke(width = strokeWidth)
                 val corner = CornerRadius(cornerDp.toPx())
@@ -597,14 +616,14 @@ private fun CalendarDayCell(
                 onDrawWithContent {
                     drawContent()
                     drawRoundRect(
-                        color = visual.accentColor.copy(alpha = 0.28f),
+                        color = visual.textColor.copy(alpha = 0.25f),
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2f, size.height - inset * 2f),
                         cornerRadius = corner,
                         style = glowStroke
                     )
                     drawRoundRect(
-                        color = visual.accentColor.copy(alpha = 0.90f),
+                        color = visual.textColor.copy(alpha = 0.90f),
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2f, size.height - inset * 2f),
                         cornerRadius = corner,
@@ -614,9 +633,9 @@ private fun CalendarDayCell(
             }
         }
         visual.isPredictedPeriod -> {
-            // Subtle dashed coral-rose contour distinguishing predicted from confirmed periods
+            // Dashed crimson contour distinguishing predicted from confirmed periods
             Modifier.drawWithCache {
-                val strokeWidth = 1.2.dp.toPx()
+                val strokeWidth = 1.3.dp.toPx()
                 val inset = strokeWidth / 2f
                 val dashStroke = Stroke(
                     width = strokeWidth,
@@ -626,7 +645,7 @@ private fun CalendarDayCell(
                 onDrawWithContent {
                     drawContent()
                     drawRoundRect(
-                        color = visual.accentColor.copy(alpha = 0.80f),
+                        color = visual.accentColor.copy(alpha = 0.85f),
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2f, size.height - inset * 2f),
                         cornerRadius = corner,
@@ -637,14 +656,14 @@ private fun CalendarDayCell(
         }
         else -> {
             Modifier.drawWithCache {
-                val strokeWidth = 0.75.dp.toPx()
+                val strokeWidth = 0.85.dp.toPx()
                 val inset = strokeWidth / 2f
                 val corner = CornerRadius(cornerDp.toPx())
                 val rimStroke = Stroke(width = strokeWidth)
                 val rimBrush = Brush.verticalGradient(
                     colors = listOf(
-                        visual.accentColor.copy(alpha = 0.24f),
-                        visual.accentColor.copy(alpha = 0.05f)
+                        Color.White.copy(alpha = 0.36f),
+                        Color.White.copy(alpha = 0.06f)
                     )
                 )
                 onDrawWithContent {
@@ -681,13 +700,13 @@ private fun CalendarDayCell(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(visual.accentColor)
+                    .background(visual.textColor)
                     .align(Alignment.TopEnd)
             )
         }
         if (visual.dropletMode != DropletMode.NONE) {
             val isOutline = visual.dropletMode == DropletMode.OUTLINE
-            val dropColor = if (isOutline) visual.textColor else visual.accentColor
+            val dropColor = visual.textColor
             Box(
                 modifier = Modifier
                     .size(9.5.dp)

@@ -1,5 +1,9 @@
 package com.example.cycletracker.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas as AndroidCanvas
@@ -9,6 +13,7 @@ import android.graphics.Path as AndroidPath
 import android.graphics.PathMeasure as AndroidPathMeasure
 import android.graphics.RectF
 import android.graphics.SweepGradient
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -24,7 +29,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +76,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.cycletracker.domain.CycleModel
 import com.example.cycletracker.domain.DayClassification
 import com.example.cycletracker.domain.FertilityStatus
@@ -113,6 +122,7 @@ private val LightCardBorderBrush = Brush.linearGradient(
 )
 private val GravityDescentEasing = CubicBezierEasing(0.32f, 0f, 0.85f, 0.36f)
 private val ZeroFloatProvider: () -> Float = { 0f }
+private val OneFloatProvider: () -> Float = { 1f }
 
 private val HeroCountStyle = TextStyle(
     fontFamily = MayaFontFamily,
@@ -244,6 +254,7 @@ internal fun HomeWidgetPreviewCard(
     periodStarts: List<LocalDate>,
     model: CycleModel,
     periodLength: Int,
+    pauseAnimations: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -289,15 +300,15 @@ internal fun HomeWidgetPreviewCard(
     }
 
     val ringBackingColor = MaterialTheme.colorScheme.background
-    val reducedMotion = rememberReducedMotion()
+    val animationsPaused = rememberPauseAnimations(isObscured = pauseAnimations)
 
     // Adaptive prediction "thinking -> settled" perimeter sweep whenever logged history updates
     val recalculationSweep = remember { Animatable(0f) }
     var lastObservedStarts by remember { mutableStateOf(periodStarts) }
-    LaunchedEffect(periodStarts, reducedMotion) {
+    LaunchedEffect(periodStarts, animationsPaused) {
         if (periodStarts != lastObservedStarts) {
             lastObservedStarts = periodStarts
-            if (!reducedMotion && periodStarts.isNotEmpty()) {
+            if (!animationsPaused && periodStarts.isNotEmpty()) {
                 recalculationSweep.snapTo(0.01f)
                 recalculationSweep.animateTo(
                     targetValue = 1f,
@@ -325,9 +336,11 @@ internal fun HomeWidgetPreviewCard(
 
     val primaryPhaseProvider: () -> Float
     val secondaryPhaseProvider: () -> Float
-    if (reducedMotion) {
+    val pulseProvider: () -> Float
+    if (animationsPaused) {
         primaryPhaseProvider = ZeroFloatProvider
         secondaryPhaseProvider = ZeroFloatProvider
+        pulseProvider = OneFloatProvider
     } else {
         val waveTransition = rememberInfiniteTransition(label = "cycleTide")
         val primaryPhaseState = waveTransition.animateFloat(
@@ -348,8 +361,18 @@ internal fun HomeWidgetPreviewCard(
             ),
             label = "secondaryWavePhase"
         )
+        val pulseState = waveTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulseProgress"
+        )
         primaryPhaseProvider = remember(primaryPhaseState) { { primaryPhaseState.value } }
         secondaryPhaseProvider = remember(secondaryPhaseState) { { secondaryPhaseState.value } }
+        pulseProvider = remember(pulseState) { { pulseState.value } }
     }
 
     val jumpScope = rememberCoroutineScope()
@@ -360,14 +383,14 @@ internal fun HomeWidgetPreviewCard(
     // Normalized height [0f..1f] of the floating wave crest dot at x = 0.78 * width.
     // Read only inside draw lambdas so animation frames don't trigger recomposition.
     val dotGlowLevel: () -> Float = remember(
-        reducedMotion,
+        animationsPaused,
         primaryPhaseProvider,
         secondaryPhaseProvider,
         jumpOffsetFraction
     ) {
         val dotAngle1 = (2.0 * PI * (0.78 / 0.72)).toFloat()
         val dotAngle2 = (2.0 * PI * (0.78 / 1.44)).toFloat()
-        val provider: () -> Float = if (reducedMotion) {
+        val provider: () -> Float = if (animationsPaused) {
             { 0.4f }
         } else {
             {
@@ -381,7 +404,7 @@ internal fun HomeWidgetPreviewCard(
         provider
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(4.dp)
@@ -389,7 +412,7 @@ internal fun HomeWidgetPreviewCard(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
-                if (reducedMotion) return@clickable
+                if (animationsPaused) return@clickable
                 jumpJob?.cancel()
                 jumpJob = jumpScope.launch {
                     landingSplash.snapTo(0f)
@@ -420,8 +443,6 @@ internal fun HomeWidgetPreviewCard(
                 }
             }
     ) {
-        val glowBlur = (maxWidth * 0.042f).coerceAtMost(15.dp)
-
         // 1. Pre-rendered hue-shifted ambient glow behind the card — computed ONCE per
         //    (size, cycleColors) into a padded offscreen Bitmap for 60-120 fps GPU quad blits.
         if (cycleColors.isNotEmpty()) {
@@ -434,7 +455,7 @@ internal fun HomeWidgetPreviewCard(
                         if (w <= 0f || h <= 0f) {
                             return@drawWithCache onDrawBehind {}
                         }
-                        val blurPx = glowBlur.toPx().coerceAtLeast(1f)
+                        val blurPx = (w * 0.042f).coerceAtMost(15.dp.toPx()).coerceAtLeast(1f)
                         val r = 28.dp.toPx().coerceAtMost(size.minDimension / 2f)
                         val bitmapScale = if (blurPx >= 12f) 0.5f else 1f
                         val padPx = ceil(blurPx * 2.5f + 4f)
@@ -621,7 +642,7 @@ internal fun HomeWidgetPreviewCard(
                         val perimeter = buildAndroidPerimeterPath(
                             width = w,
                             height = h,
-                            strokeWidth = strokeWidth,
+                            inset = inset,
                             cornerRadius = cornerRadius
                         )
 
@@ -644,7 +665,7 @@ internal fun HomeWidgetPreviewCard(
                             strokeCap = Paint.Cap.BUTT
                         }
                         val count = cycleColors.size
-                        val totalSteps = count * 8
+                        val totalSteps = count * 4
                         for (step in 0 until totalSteps) {
                             val d0 = totalLength * step / totalSteps
                             val d1 = min(totalLength, totalLength * (step + 1) / totalSteps + 0.6f)
@@ -753,7 +774,7 @@ internal fun HomeWidgetPreviewCard(
                     dayFraction = daySlot / count,
                     phaseArgb = cycleColors[clampedIndex],
                     partnerPhaseArgb = partnerIndex?.let { cycleColors[it] },
-                    reducedMotion = reducedMotion,
+                    pulseProvider = pulseProvider,
                     modifier = Modifier.matchParentSize()
                 )
             }
@@ -761,13 +782,12 @@ internal fun HomeWidgetPreviewCard(
     }
 }
 
-private fun buildAndroidPerimeterPath(
+internal fun buildAndroidPerimeterPath(
     width: Float,
     height: Float,
-    strokeWidth: Float,
+    inset: Float,
     cornerRadius: Float
 ): AndroidPath {
-    val inset = strokeWidth / 2f
     val left = inset
     val top = inset
     val right = width - inset
@@ -844,28 +864,12 @@ private fun PulsingDayMarkerOverlay(
     dayFraction: Float,
     phaseArgb: Int,
     partnerPhaseArgb: Int?,
-    reducedMotion: Boolean,
+    pulseProvider: () -> Float,
     modifier: Modifier = Modifier
 ) {
     val packed = CyclePalette.markerColorsArgb(phaseArgb, partnerPhaseArgb)
     val haloColor = Color(CyclePalette.unpackHalo(packed))
     val dotColor = Color(CyclePalette.unpackDot(packed))
-
-    val pulseProvider: () -> Float = if (reducedMotion) {
-        { 1f }
-    } else {
-        val infiniteTransition = rememberInfiniteTransition(label = "markerPulse")
-        val pulseState = infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "pulseProgress"
-        )
-        remember(pulseState) { { pulseState.value } }
-    }
 
     Box(
         modifier = modifier.drawWithCache {
@@ -888,6 +892,9 @@ private fun PulsingDayMarkerOverlay(
             val dotRadius = 5.8.dp.toPx()
             val maxRippleExpand = 13.5.dp.toPx()
             val baseRippleStroke = 2.dp.toPx()
+            val rippleStrokes = Array(4) { i ->
+                Stroke(width = baseRippleStroke * (1f - (i / 3f) * 0.4f))
+            }
             val softBloomBrush = Brush.radialGradient(
                 colors = listOf(haloColor.copy(alpha = 0.65f), Color.Transparent),
                 center = markerPos,
@@ -904,12 +911,12 @@ private fun PulsingDayMarkerOverlay(
                     val eased = 1f - inv * inv * inv
                     val rippleRadius = haloRadius + eased * maxRippleExpand
                     val rippleAlpha = inv * 0.78f
-                    val rippleStroke = baseRippleStroke * (1f - prog * 0.4f)
+                    val strokeIdx = (prog * 3f).toInt().coerceIn(0, 3)
                     drawCircle(
                         color = haloColor.copy(alpha = rippleAlpha),
                         radius = rippleRadius,
                         center = markerPos,
-                        style = Stroke(width = rippleStroke)
+                        style = rippleStrokes[strokeIdx]
                     )
                 }
 
@@ -944,7 +951,11 @@ private fun FlowingCycleTideOverlay(
             val amp2 = amp * 0.45f
             val freq1 = (2.0 * PI / (w * 0.72f)).toFloat()
             val freq2 = (2.0 * PI / (w * 1.44f)).toFloat()
-            val stepPx = 6.dp.toPx().coerceAtLeast(4f)
+            val stepPx = 10.dp.toPx().coerceAtLeast(6f)
+            val cosStep1 = cos((stepPx * freq1).toDouble()).toFloat()
+            val sinStep1 = sin((stepPx * freq1).toDouble()).toFloat()
+            val cosStep2 = cos((stepPx * freq2).toDouble()).toFloat()
+            val sinStep2 = sin((stepPx * freq2).toDouble()).toFloat()
             val baseY1 = h * 0.66f
             val baseY2 = h * 0.77f
 
@@ -981,6 +992,9 @@ private fun FlowingCycleTideOverlay(
             val dp1 = 1.dp.toPx()
             val dotCoreRadius = 4.dp.toPx()
             val dxStepPx = 6.0f * dp1
+            val splashStrokes = Array(4) { i ->
+                Stroke(width = (1.8f * (1f - (i / 3f) * 0.5f)) * dp1)
+            }
 
             val wavePath1 = Path()
             val waveCrest1 = Path()
@@ -1005,14 +1019,20 @@ private fun FlowingCycleTideOverlay(
                 wavePath1.moveTo(0f, h)
                 wavePath2.moveTo(0f, h)
 
-                // Single pass evaluates the shared secondary cos() term once per x with zero heap allocs
+                // Angle-addition recurrence avoids per-vertex sin()/cos() transcendental calls
+                var s1 = sin(p1.toDouble()).toFloat()
+                var c1 = cos(p1.toDouble()).toFloat()
+                var s1b = sin(p1Layer2.toDouble()).toFloat()
+                var c1b = cos(p1Layer2.toDouble()).toFloat()
+                var s2 = sin((-p2).toDouble()).toFloat()
+                var c2 = cos((-p2).toDouble()).toFloat()
+
                 var x = 0f
                 var first = true
                 while (x < w) {
-                    val xf1 = x * freq1
-                    val sec = cos(x * freq2 - p2) * amp2
-                    val y1 = baseY1 + sin(xf1 + p1) * amp + sec
-                    val y2 = baseY2 + sin(xf1 + p1Layer2) * amp + sec
+                    val sec = c2 * amp2
+                    val y1 = baseY1 + s1 * amp + sec
+                    val y2 = baseY2 + s1b * amp + sec
                     wavePath1.lineTo(x, y1)
                     if (first) {
                         waveCrest1.moveTo(x, y1)
@@ -1021,6 +1041,22 @@ private fun FlowingCycleTideOverlay(
                         waveCrest1.lineTo(x, y1)
                     }
                     wavePath2.lineTo(x, y2)
+
+                    val ns1 = s1 * cosStep1 + c1 * sinStep1
+                    val nc1 = c1 * cosStep1 - s1 * sinStep1
+                    s1 = ns1
+                    c1 = nc1
+
+                    val ns1b = s1b * cosStep1 + c1b * sinStep1
+                    val nc1b = c1b * cosStep1 - s1b * sinStep1
+                    s1b = ns1b
+                    c1b = nc1b
+
+                    val ns2 = s2 * cosStep2 + c2 * sinStep2
+                    val nc2 = c2 * cosStep2 - s2 * sinStep2
+                    s2 = ns2
+                    c2 = nc2
+
                     x += stepPx
                 }
                 val endSec = cos(w * freq2 - p2) * amp2
@@ -1048,11 +1084,12 @@ private fun FlowingCycleTideOverlay(
 
                 val splash = landingSplash()
                 if (splash > 0.01f && splash < 0.99f) {
+                    val splashStrokeIdx = (splash * 3f).toInt().coerceIn(0, 3)
                     drawCircle(
                         color = dotTint.copy(alpha = (1f - splash) * 0.65f),
                         radius = (6f + splash * 14f) * dp1,
                         center = Offset(dotX, waveSurfaceY),
-                        style = Stroke(width = (1.8f * (1f - splash * 0.5f)) * dp1)
+                        style = splashStrokes[splashStrokeIdx]
                     )
                 }
 
@@ -1151,13 +1188,56 @@ private fun cycleRingSweepBrush(size: Size, cycleColors: IntArray): ShaderBrush 
 }
 
 @Composable
-private fun rememberReducedMotion(): Boolean {
+private fun rememberPauseAnimations(isObscured: Boolean): Boolean {
     val context = LocalContext.current
-    return remember {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ) == 0f
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val powerManager = remember(context) {
+        context.getSystemService(Context.POWER_SERVICE) as? PowerManager
     }
+
+    fun readReducedMotion(): Boolean = Settings.Global.getFloat(
+        context.contentResolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f
+    ) == 0f
+
+    var reducedMotion by remember { mutableStateOf(readReducedMotion()) }
+    var isPowerSaveMode by remember { mutableStateOf(powerManager?.isPowerSaveMode == true) }
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+
+    DisposableEffect(lifecycleOwner, context, powerManager) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    isResumed = true
+                    reducedMotion = readReducedMotion()
+                    isPowerSaveMode = powerManager?.isPowerSaveMode == true
+                }
+                Lifecycle.Event.ON_PAUSE -> isResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        val powerReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                isPowerSaveMode = powerManager?.isPowerSaveMode == true
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            powerReceiver,
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { context.unregisterReceiver(powerReceiver) }
+        }
+    }
+
+    return isObscured || !isResumed || reducedMotion || isPowerSaveMode
 }

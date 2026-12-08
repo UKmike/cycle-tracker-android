@@ -95,16 +95,12 @@ class CyclePaletteTest {
 
         // Verify tonal calendar cell text/background pairs meet >= 4.5:1 WCAG AA in both themes
         val calendarPairs = listOf(
-            CyclePalette.CalendarPeriodTextDark.value.shr(32).toInt() to CyclePalette.CalendarPeriodDark.value.shr(32).toInt(),
-            CyclePalette.CalendarPredictedTextDark.value.shr(32).toInt() to CyclePalette.CalendarPredictedDark.value.shr(32).toInt(),
-            CyclePalette.CalendarFertileTextDark.value.shr(32).toInt() to CyclePalette.CalendarFertileDark.value.shr(32).toInt(),
-            CyclePalette.CalendarCouldBeTextDark.value.shr(32).toInt() to CyclePalette.CalendarCouldBeDark.value.shr(32).toInt(),
-            CyclePalette.CalendarNotFertileTextDark.value.shr(32).toInt() to CyclePalette.CalendarNotFertileDark.value.shr(32).toInt(),
-            CyclePalette.CalendarPeriodTextLight.value.shr(32).toInt() to CyclePalette.CalendarPeriodLight.value.shr(32).toInt(),
-            CyclePalette.CalendarPredictedTextLight.value.shr(32).toInt() to CyclePalette.CalendarPredictedLight.value.shr(32).toInt(),
-            CyclePalette.CalendarFertileTextLight.value.shr(32).toInt() to CyclePalette.CalendarFertileLight.value.shr(32).toInt(),
-            CyclePalette.CalendarCouldBeTextLight.value.shr(32).toInt() to CyclePalette.CalendarCouldBeLight.value.shr(32).toInt(),
-            CyclePalette.CalendarNotFertileTextLight.value.shr(32).toInt() to CyclePalette.CalendarNotFertileLight.value.shr(32).toInt()
+            CyclePalette.CalendarPeriodText.value.shr(32).toInt() to CyclePalette.CalendarPeriod.value.shr(32).toInt(),
+            CyclePalette.CalendarPredictedText.value.shr(32).toInt() to CyclePalette.CalendarPredictedDark.value.shr(32).toInt(),
+            CyclePalette.CalendarPredictedText.value.shr(32).toInt() to CyclePalette.CalendarPredictedLight.value.shr(32).toInt(),
+            CyclePalette.CalendarFertileText.value.shr(32).toInt() to CyclePalette.CalendarFertile.value.shr(32).toInt(),
+            CyclePalette.CalendarCouldBeText.value.shr(32).toInt() to CyclePalette.CalendarCouldBe.value.shr(32).toInt(),
+            CyclePalette.CalendarNotFertileText.value.shr(32).toInt() to CyclePalette.CalendarNotFertile.value.shr(32).toInt()
         )
         for ((fg, bg) in calendarPairs) {
             val ratio = contrastRatio(fg, bg)

@@ -18,20 +18,22 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Bundle
-import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.res.ResourcesCompat
 import com.example.cycletracker.MainActivity
 import com.example.cycletracker.R
 import com.example.cycletracker.data.CycleRepository
+import com.example.cycletracker.data.CycleSettings
 import com.example.cycletracker.domain.CycleCalculator
 import com.example.cycletracker.domain.CycleModel
 import com.example.cycletracker.domain.DayClassification
 import com.example.cycletracker.domain.FertilityStatus
 import com.example.cycletracker.notifications.CycleReminderScheduler
 import com.example.cycletracker.ui.CyclePalette
+import com.example.cycletracker.ui.buildAndroidPerimeterPath
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -42,7 +44,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        scheduleMidnightUpdate(context, assumeHasWidgets = true)
+        scheduleMidnightUpdate(context, assumeHasWidgets = true, needsMiddayRefreshToday = false)
     }
 
     override fun onDisabled(context: Context) {
@@ -81,17 +83,38 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        when (intent.action) {
-            ACTION_MIDNIGHT_UPDATE,
-            Intent.ACTION_DATE_CHANGED -> {
-                updateAllWidgets(context, onlyIfSlotChanged = true)
-            }
-            Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                updateAllWidgets(context, onlyIfSlotChanged = false)
-                CycleReminderScheduler.reschedule(context)
+        val action = intent.action ?: return
+        val isSlotOnlyAction = action == ACTION_MIDNIGHT_UPDATE || action == Intent.ACTION_DATE_CHANGED
+        val isFullResyncAction = action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED ||
+            action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (!isSlotOnlyAction && !isFullResyncAction) return
+
+        val appContext = context.applicationContext
+        val pendingResult = goAsync()
+        widgetExecutor.execute {
+            try {
+                if (isSlotOnlyAction) {
+                    updateAllWidgets(appContext, onlyIfSlotChanged = true)
+                } else {
+                    val repo = CycleRepository(appContext)
+                    val starts = repo.getPeriodStarts()
+                    val settings = repo.getSettings()
+                    updateAllWidgets(
+                        context = appContext,
+                        onlyIfSlotChanged = false,
+                        startsOverride = starts,
+                        settingsOverride = settings
+                    )
+                    CycleReminderScheduler.reschedule(
+                        context = appContext,
+                        startsOverride = starts,
+                        settingsOverride = settings
+                    )
+                }
+            } finally {
+                pendingResult.finish()
             }
         }
     }
@@ -101,7 +124,49 @@ class CycleWidgetProvider : AppWidgetProvider() {
             "com.example.cycletracker.action.MIDNIGHT_WIDGET_UPDATE"
         private const val MIDNIGHT_REQUEST_CODE = 1001
 
-        fun updateAllWidgets(context: Context, onlyIfSlotChanged: Boolean = false) {
+        private val widgetExecutor = Executors.newSingleThreadExecutor()
+
+        @Volatile
+        private var cachedFonts: WidgetFonts? = null
+
+        private fun getWidgetFonts(context: Context): WidgetFonts {
+            cachedFonts?.let { return it }
+            val loaded = WidgetFonts(
+                extraBold = ResourcesCompat.getFont(context, R.font.google_sans_flex_extrabold)
+                    ?: Typeface.DEFAULT_BOLD,
+                bold = ResourcesCompat.getFont(context, R.font.google_sans_flex_bold)
+                    ?: Typeface.DEFAULT_BOLD,
+                semiBold = ResourcesCompat.getFont(context, R.font.google_sans_flex_semibold)
+                    ?: Typeface.DEFAULT_BOLD,
+                medium = ResourcesCompat.getFont(context, R.font.google_sans_flex_medium)
+                    ?: Typeface.DEFAULT
+            )
+            cachedFonts = loaded
+            return loaded
+        }
+
+        fun updateAllWidgetsAsync(
+            context: Context,
+            startsOverride: List<LocalDate>? = null,
+            settingsOverride: CycleSettings? = null
+        ) {
+            val appContext = context.applicationContext
+            widgetExecutor.execute {
+                updateAllWidgets(
+                    context = appContext,
+                    onlyIfSlotChanged = false,
+                    startsOverride = startsOverride,
+                    settingsOverride = settingsOverride
+                )
+            }
+        }
+
+        fun updateAllWidgets(
+            context: Context,
+            onlyIfSlotChanged: Boolean = false,
+            startsOverride: List<LocalDate>? = null,
+            settingsOverride: CycleSettings? = null
+        ) {
             val manager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, CycleWidgetProvider::class.java)
             val ids = manager.getAppWidgetIds(componentName)
@@ -112,16 +177,58 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
             val repo = CycleRepository(context)
             val today = LocalDate.now()
-            val batch = loadWidgetBatchData(context, repo, today)
-            if (onlyIfSlotChanged && repo.getLastWidgetRenderSlot() == batch.renderSlot) {
+            val starts = startsOverride ?: repo.getPeriodStarts()
+            val settings = settingsOverride ?: repo.getSettings()
+            val model = CycleCalculator.computeModel(starts)
+            val threeDays = CycleCalculator.classifyRange(
+                startDate = today.minusDays(1),
+                dayCount = 3,
+                periodStarts = starts,
+                model = model,
+                periodLength = settings.periodLength
+            )
+            val yesterdayInfo = threeDays[0]
+            val info = threeDays[1]
+            val tomorrowInfo = threeDays[2]
+            val nowTime = LocalTime.now()
+            val afterNoon = !nowTime.isBefore(LocalTime.NOON)
+            val transition = CyclePalette.resolveMidStageTransition(
+                yesterdayInfo = yesterdayInfo,
+                todayInfo = info,
+                tomorrowInfo = tomorrowInfo,
+                hasData = model.hasData,
+                nowTime = nowTime
+            )
+            val needsMidday = CyclePalette.needsMiddayRefresh(
+                yesterdayInfo = yesterdayInfo,
+                todayInfo = info,
+                tomorrowInfo = tomorrowInfo,
+                hasData = model.hasData
+            )
+            val renderSlot = today.toEpochDay() * 4L +
+                (if (afterNoon) 2L else 0L) +
+                (if (transition != null) 1L else 0L)
+
+            if (onlyIfSlotChanged && repo.getLastWidgetRenderSlot() == renderSlot) {
                 scheduleMidnightUpdate(
                     context,
                     assumeHasWidgets = true,
-                    needsMiddayRefreshToday = batch.needsMiddayRefreshToday
+                    needsMiddayRefreshToday = needsMidday
                 )
                 return
             }
 
+            val batch = buildWidgetBatchData(
+                context = context,
+                repo = repo,
+                starts = starts,
+                settings = settings,
+                model = model,
+                info = info,
+                transition = transition,
+                needsMidday = needsMidday,
+                renderSlot = renderSlot
+            )
             for (id in ids) {
                 updateWidget(context, manager, id, batch)
             }
@@ -148,7 +255,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
         fun scheduleMidnightUpdate(
             context: Context,
             assumeHasWidgets: Boolean = false,
-            needsMiddayRefreshToday: Boolean? = null
+            needsMiddayRefreshToday: Boolean = false
         ) {
             if (!assumeHasWidgets) {
                 val manager = AppWidgetManager.getInstance(context)
@@ -156,26 +263,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 if (manager.getAppWidgetIds(componentName).isEmpty()) return
             }
 
-            val needsMidday = needsMiddayRefreshToday ?: run {
-                val repo = CycleRepository(context)
-                val starts = repo.getPeriodStarts()
-                val settings = repo.getSettings()
-                val model = CycleCalculator.computeModel(starts)
-                if (!model.hasData) {
-                    false
-                } else {
-                    val days = CycleCalculator.classifyRange(
-                        startDate = LocalDate.now().minusDays(1),
-                        dayCount = 3,
-                        periodStarts = starts,
-                        model = model,
-                        periodLength = settings.periodLength
-                    )
-                    CyclePalette.needsMiddayRefresh(days[0], days[1], days[2], hasData = true)
-                }
-            }
-
-            val nextRefreshMillis = CyclePalette.computeNextRefreshMillis(needsMidday)
+            val nextRefreshMillis = CyclePalette.computeNextRefreshMillis(needsMiddayRefreshToday)
 
             val pi = midnightPendingIntent(
                 context,
@@ -259,6 +347,30 @@ class CycleWidgetProvider : AppWidgetProvider() {
             val renderSlot = today.toEpochDay() * 4L +
                 (if (afterNoon) 2L else 0L) +
                 (if (transition != null) 1L else 0L)
+            return buildWidgetBatchData(
+                context = context,
+                repo = repo,
+                starts = starts,
+                settings = settings,
+                model = model,
+                info = info,
+                transition = transition,
+                needsMidday = needsMiddayRefresh,
+                renderSlot = renderSlot
+            )
+        }
+
+        private fun buildWidgetBatchData(
+            context: Context,
+            repo: CycleRepository,
+            starts: List<LocalDate>,
+            settings: CycleSettings,
+            model: CycleModel,
+            info: DayClassification,
+            transition: CyclePalette.MidStageTransition?,
+            needsMidday: Boolean,
+            renderSlot: Long
+        ): WidgetBatchData {
             val cycleColors = CyclePalette.computeCycleDayArgbColors(starts, model, settings.periodLength)
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
@@ -286,9 +398,8 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
             return WidgetBatchData(
                 repo = repo,
-                today = today,
                 renderSlot = renderSlot,
-                needsMiddayRefreshToday = needsMiddayRefresh,
+                needsMiddayRefreshToday = needsMidday,
                 midStageTransition = transition,
                 model = model,
                 info = info,
@@ -380,10 +491,6 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 textContent = textContent
             )
             views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
-
-            // Hide RemoteViews TextViews because launchers cannot reliably load bundled app
-            // TTF fonts in XML; the exact Google Sans Flex text is rendered onto bgBitmap above.
-            views.setViewVisibility(R.id.widget_content, View.GONE)
             views.setContentDescription(
                 R.id.widget_root,
                 "$badgeText. $numberText $unitText $subtitleText. $footerText"
@@ -508,29 +615,14 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
             // 2. If cycle data exists, draw the cycle-colored perimeter outline starting at top-center
             if (cycleColors.isNotEmpty()) {
-                val left = ringInset
                 val top = ringInset
-                val right = w - ringInset
-                val bottom = h - ringInset
                 val midX = w / 2f
-
-                val arcRect = RectF()
-                val perimeter = Path().apply {
-                    moveTo(midX, top)
-                    lineTo(right - ringCorner, top)
-                    arcRect.set(right - 2 * ringCorner, top, right, top + 2 * ringCorner)
-                    arcTo(arcRect, -90f, 90f, false)
-                    lineTo(right, bottom - ringCorner)
-                    arcRect.set(right - 2 * ringCorner, bottom - 2 * ringCorner, right, bottom)
-                    arcTo(arcRect, 0f, 90f, false)
-                    lineTo(left + ringCorner, bottom)
-                    arcRect.set(left, bottom - 2 * ringCorner, left + 2 * ringCorner, bottom)
-                    arcTo(arcRect, 90f, 90f, false)
-                    lineTo(left, top + ringCorner)
-                    arcRect.set(left, top, left + 2 * ringCorner, top + 2 * ringCorner)
-                    arcTo(arcRect, 180f, 90f, false)
-                    lineTo(midX, top)
-                }
+                val perimeter = buildAndroidPerimeterPath(
+                    width = w.toFloat(),
+                    height = h.toFloat(),
+                    inset = ringInset,
+                    cornerRadius = ringCorner
+                )
 
                 val pm = PathMeasure(perimeter, false)
                 val totalLength = pm.length
@@ -542,7 +634,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 }
 
                 val count = cycleColors.size
-                val totalSteps = count * 8
+                val totalSteps = count * 4
                 for (step in 0 until totalSteps) {
                     val d0 = totalLength * step / totalSteps
                     val d1 = min(totalLength, totalLength * (step + 1) / totalSteps + 0.6f)
@@ -621,14 +713,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
             dp: Float,
             content: WidgetTextContent
         ) {
-            val tfExtraBold = ResourcesCompat.getFont(context, R.font.google_sans_flex_extrabold)
-                ?: Typeface.DEFAULT_BOLD
-            val tfBold = ResourcesCompat.getFont(context, R.font.google_sans_flex_bold)
-                ?: Typeface.DEFAULT_BOLD
-            val tfSemiBold = ResourcesCompat.getFont(context, R.font.google_sans_flex_semibold)
-                ?: Typeface.DEFAULT_BOLD
-            val tfMedium = ResourcesCompat.getFont(context, R.font.google_sans_flex_medium)
-                ?: Typeface.DEFAULT
+            val fonts = getWidgetFonts(context)
 
             val pad = (if (isCompact) 4f else 8f) * dp
             val availW = (bounds.width() - pad * 2f).coerceAtLeast(16f)
@@ -639,14 +724,14 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
             if (isCompact) {
                 val numPaint = Paint(textFlags).apply {
-                    typeface = tfExtraBold
+                    typeface = fonts.extraBold
                     color = content.textColor
                     textAlign = Paint.Align.CENTER
                     letterSpacing = -0.04f
                     fontFeatureSettings = "tnum"
                 }
                 val unitPaint = Paint(textFlags).apply {
-                    typeface = tfSemiBold
+                    typeface = fonts.semiBold
                     color = content.textColor
                     textAlign = Paint.Align.CENTER
                     letterSpacing = 0.02f
@@ -660,10 +745,12 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 val maxTextW = max(numPaint.measureText(content.numberText), unitPaint.measureText(content.compactUnitText))
                 val rawH = (numPaint.descent() - numPaint.ascent()) + 2f * dp + (unitPaint.descent() - unitPaint.ascent())
                 val fit = min(1f, min(availW / max(1f, maxTextW), availH / max(1f, rawH)))
-                numSize *= fit
-                unitSize *= fit
-                numPaint.textSize = numSize
-                unitPaint.textSize = unitSize
+                if (fit < 1f) {
+                    numSize *= fit
+                    unitSize *= fit
+                    numPaint.textSize = numSize
+                    unitPaint.textSize = unitSize
+                }
 
                 val numH = -numPaint.ascent()
                 val unitH = -unitPaint.ascent() + unitPaint.descent()
@@ -678,88 +765,83 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
             // Standard (4x2 / larger) widget layout matching in-app Hero Card typography
             val badgePaint = Paint(textFlags).apply {
-                typeface = tfBold
+                typeface = fonts.bold
                 color = content.textColor
                 textSize = 11f * dp
                 textAlign = Paint.Align.CENTER
                 letterSpacing = 0.02f
             }
             val numPaint = Paint(textFlags).apply {
-                typeface = tfExtraBold
+                typeface = fonts.extraBold
                 color = content.textColor
                 textSize = 42f * dp
                 letterSpacing = -0.04f
                 fontFeatureSettings = "tnum"
             }
             val unitPaint = Paint(textFlags).apply {
-                typeface = tfSemiBold
+                typeface = fonts.semiBold
                 color = content.textColor
                 textSize = 14.5f * dp
                 letterSpacing = -0.01f
             }
             val subPaint = Paint(textFlags).apply {
-                typeface = tfMedium
+                typeface = fonts.medium
                 color = content.textColor
                 textSize = 12f * dp
                 textAlign = Paint.Align.CENTER
             }
             val footerPaint = Paint(textFlags).apply {
-                typeface = tfMedium
+                typeface = fonts.medium
                 color = content.footerColor
                 textSize = 11f * dp
                 textAlign = Paint.Align.CENTER
                 fontFeatureSettings = "tnum"
             }
 
-            fun measureFit(scaleFactor: Float): Float {
-                val s = scaleFactor
-                badgePaint.textSize = 11f * dp * s
-                numPaint.textSize = 42f * dp * s
-                unitPaint.textSize = 14.5f * dp * s
-                subPaint.textSize = 12f * dp * s
-                footerPaint.textSize = 11f * dp * s
+            var badgePadH = 10f * dp
+            var badgePadV = 3f * dp
+            var badgeW = badgePaint.measureText(content.badgeText) + badgePadH * 2f
+            var badgeH = (badgePaint.descent() - badgePaint.ascent()) + badgePadV * 2f
+            var numW = numPaint.measureText(content.numberText)
+            var unitW = unitPaint.measureText(content.unitText)
+            var numGap = 5f * dp
+            var countW = numW + numGap + unitW
+            var countH = -numPaint.ascent()
+            val subW = subPaint.measureText(content.subtitleText)
+            var subH = subPaint.descent() - subPaint.ascent()
+            val footW = footerPaint.measureText(content.footerText)
+            var footH = footerPaint.descent() - footerPaint.ascent()
+            var gap1 = 5f * dp
+            var gap2 = 2f * dp
+            var gap3 = 4f * dp
 
-                val badgePadH = 10f * dp * s
-                val badgePadV = 3f * dp * s
-                val badgeW = badgePaint.measureText(content.badgeText) + badgePadH * 2f
-                val badgeH = (badgePaint.descent() - badgePaint.ascent()) + badgePadV * 2f
-                val numGap = 5f * dp * s
-                val countW = numPaint.measureText(content.numberText) + numGap + unitPaint.measureText(content.unitText)
-                val countH = -numPaint.ascent()
-                val subW = subPaint.measureText(content.subtitleText)
-                val subH = subPaint.descent() - subPaint.ascent()
-                val footW = footerPaint.measureText(content.footerText)
-                val footH = footerPaint.descent() - footerPaint.ascent()
+            val rawMaxW = max(max(badgeW, countW), max(subW, footW))
+            val rawTotalH = badgeH + gap1 + countH + gap2 + subH + gap3 + footH
+            val fit = min(1f, min(availW / max(1f, rawMaxW), availH / max(1f, rawTotalH)))
 
-                val maxW = max(max(badgeW, countW), max(subW, footW))
-                val totalH = badgeH + 5f * dp * s + countH + 2f * dp * s + subH + 4f * dp * s + footH
-                return min(availW / max(1f, maxW), availH / max(1f, totalH))
+            if (fit < 1f) {
+                badgePaint.textSize = 11f * dp * fit
+                numPaint.textSize = 42f * dp * fit
+                unitPaint.textSize = 14.5f * dp * fit
+                subPaint.textSize = 12f * dp * fit
+                footerPaint.textSize = 11f * dp * fit
+
+                badgePadH = 10f * dp * fit
+                badgePadV = 3f * dp * fit
+                badgeW = badgePaint.measureText(content.badgeText) + badgePadH * 2f
+                badgeH = (badgePaint.descent() - badgePaint.ascent()) + badgePadV * 2f
+                numW = numPaint.measureText(content.numberText)
+                unitW = unitPaint.measureText(content.unitText)
+                numGap = 5f * dp * fit
+                countW = numW + numGap + unitW
+                countH = -numPaint.ascent()
+                subH = subPaint.descent() - subPaint.ascent()
+                footH = footerPaint.descent() - footerPaint.ascent()
+                gap1 = 5f * dp * fit
+                gap2 = 2f * dp * fit
+                gap3 = 4f * dp * fit
             }
 
-            val fit = min(1f, measureFit(1f))
-            // Apply final scaled sizes
-            badgePaint.textSize = 11f * dp * fit
-            numPaint.textSize = 42f * dp * fit
-            unitPaint.textSize = 14.5f * dp * fit
-            subPaint.textSize = 12f * dp * fit
-            footerPaint.textSize = 11f * dp * fit
-
-            val badgePadH = 10f * dp * fit
-            val badgePadV = 3f * dp * fit
-            val badgeTextW = badgePaint.measureText(content.badgeText)
-            val badgeW = badgeTextW + badgePadH * 2f
-            val badgeH = (badgePaint.descent() - badgePaint.ascent()) + badgePadV * 2f
-            val numW = numPaint.measureText(content.numberText)
-            val unitW = unitPaint.measureText(content.unitText)
-            val numGap = 5f * dp * fit
-            val countW = numW + numGap + unitW
-            val countH = -numPaint.ascent()
-            val subH = subPaint.descent() - subPaint.ascent()
-            val footH = footerPaint.descent() - footerPaint.ascent()
-
-            val gap1 = 5f * dp * fit
-            val gap2 = 2f * dp * fit
-            val gap3 = 4f * dp * fit
             val totalH = badgeH + gap1 + countH + gap2 + subH + gap3 + footH
             var y = cy - totalH / 2f
 
@@ -877,6 +959,13 @@ class CycleWidgetProvider : AppWidgetProvider() {
             canvas.drawPath(crestPath, crestPaint)
         }
 
+        private class WidgetFonts(
+            val extraBold: Typeface,
+            val bold: Typeface,
+            val semiBold: Typeface,
+            val medium: Typeface
+        )
+
         private data class WidgetStyle(
             val textColor: Int,
             val footerColor: Int,
@@ -896,7 +985,6 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
         private class WidgetBatchData(
             val repo: CycleRepository,
-            val today: LocalDate,
             val renderSlot: Long,
             val needsMiddayRefreshToday: Boolean,
             val midStageTransition: CyclePalette.MidStageTransition?,

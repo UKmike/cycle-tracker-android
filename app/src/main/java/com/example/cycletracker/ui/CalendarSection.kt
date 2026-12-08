@@ -64,6 +64,7 @@ import com.example.cycletracker.domain.PeriodStatus
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 private val DaysOfWeek = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 private val CalendarCardShape = RoundedCornerShape(24.dp)
@@ -88,11 +89,35 @@ private val DayTextStyleToday = TextStyle(
 
 private val PredictedDashIntervals = floatArrayOf(9f, 7f)
 
+private val PeriodCellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarPeriodGlow, CyclePalette.CalendarPeriod)
+)
+private val PredictedCellBrushDark = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarPredictedGlowDark, CyclePalette.CalendarPredictedDark)
+)
+private val PredictedCellBrushLight = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarPredictedGlowLight, CyclePalette.CalendarPredictedLight)
+)
+private val FertileCellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarFertileGlow, CyclePalette.CalendarFertile)
+)
+private val CouldBeCellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarCouldBeGlow, CyclePalette.CalendarCouldBe)
+)
+private val NotFertileCellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarNotFertileGlow, CyclePalette.CalendarNotFertile)
+)
+private val CellRimBrush = Brush.verticalGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.36f),
+        Color.White.copy(alpha = 0.06f)
+    )
+)
+
 private data class DayCellVisual(
     val date: LocalDate,
     val dayNum: Int,
     val bgColor: Color,
-    val glowColor: Color,
     val bgBrush: Brush?,
     val accentColor: Color,
     val textColor: Color,
@@ -140,8 +165,8 @@ internal fun CalendarCard(
     LaunchedEffect(scrollToDateRequest, months) {
         val target = scrollToDateRequest ?: return@LaunchedEffect
         val targetMonth = YearMonth.from(target)
-        val targetIndex = months.indexOf(targetMonth)
-        if (targetIndex >= 0) {
+        val targetIndex = ChronoUnit.MONTHS.between(months.first(), targetMonth).toInt()
+        if (targetIndex in months.indices) {
             listState.animateScrollToItem(targetIndex)
         }
         onScrollRequestConsumed()
@@ -164,7 +189,7 @@ internal fun CalendarCard(
                 .fillMaxSize()
                 .padding(
                     horizontal = if (isCompactLandscape) 12.dp else 14.dp,
-                    vertical = if (isCompactLandscape) 8.dp else 8.dp
+                    vertical = 8.dp
                 )
         ) {
             Row(
@@ -232,7 +257,6 @@ internal fun CalendarCard(
                         )
                         Text(
                             text = "Today",
-                            fontFamily = MayaFontFamily,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = todayButtonFg
@@ -249,7 +273,6 @@ internal fun CalendarCard(
                         text = day,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
-                        fontFamily = MayaFontFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -342,7 +365,6 @@ internal fun SelectedDayStatusBlock(
                 selectedInfo = selectedInfo,
                 model = model
             ),
-            fontFamily = MayaFontFamily,
             fontSize = if (centered) 12.sp else 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start
@@ -415,50 +437,50 @@ private fun MonthSection(
             val nextInfo = classifications[idx + 2]
 
             val bgColor: Color
-            val glowColor: Color
+            val defaultBrush: Brush?
             val accentColor: Color
             val textColor: Color
             when {
                 !model.hasData -> {
                     bgColor = neutralCellBg
-                    glowColor = neutralCellBg
+                    defaultBrush = null
                     accentColor = onSurfaceColor
                     textColor = onSurfaceColor
                 }
                 info.isLoggedPeriod -> {
-                    bgColor = if (isDark) CyclePalette.CalendarPeriodDark else CyclePalette.CalendarPeriodLight
-                    glowColor = if (isDark) CyclePalette.CalendarPeriodGlowDark else CyclePalette.CalendarPeriodGlowLight
+                    bgColor = CyclePalette.CalendarPeriod
+                    defaultBrush = PeriodCellBrush
                     accentColor = Color.White
-                    textColor = if (isDark) CyclePalette.CalendarPeriodTextDark else CyclePalette.CalendarPeriodTextLight
+                    textColor = CyclePalette.CalendarPeriodText
                 }
                 info.isPredictedPeriod -> {
                     bgColor = if (isDark) CyclePalette.CalendarPredictedDark else CyclePalette.CalendarPredictedLight
-                    glowColor = if (isDark) CyclePalette.CalendarPredictedGlowDark else CyclePalette.CalendarPredictedGlowLight
-                    accentColor = if (isDark) CyclePalette.CalendarPredictedBorderDark else CyclePalette.CalendarPredictedBorderLight
-                    textColor = if (isDark) CyclePalette.CalendarPredictedTextDark else CyclePalette.CalendarPredictedTextLight
+                    defaultBrush = if (isDark) PredictedCellBrushDark else PredictedCellBrushLight
+                    accentColor = CyclePalette.CalendarPredictedBorder
+                    textColor = CyclePalette.CalendarPredictedText
                 }
                 info.fertility == FertilityStatus.FERTILE -> {
-                    bgColor = if (isDark) CyclePalette.CalendarFertileDark else CyclePalette.CalendarFertileLight
-                    glowColor = if (isDark) CyclePalette.CalendarFertileGlowDark else CyclePalette.CalendarFertileGlowLight
+                    bgColor = CyclePalette.CalendarFertile
+                    defaultBrush = FertileCellBrush
                     accentColor = CyclePalette.GreenDark
-                    textColor = if (isDark) CyclePalette.CalendarFertileTextDark else CyclePalette.CalendarFertileTextLight
+                    textColor = CyclePalette.CalendarFertileText
                 }
                 info.fertility == FertilityStatus.COULD_BE_FERTILE -> {
-                    bgColor = if (isDark) CyclePalette.CalendarCouldBeDark else CyclePalette.CalendarCouldBeLight
-                    glowColor = if (isDark) CyclePalette.CalendarCouldBeGlowDark else CyclePalette.CalendarCouldBeGlowLight
+                    bgColor = CyclePalette.CalendarCouldBe
+                    defaultBrush = CouldBeCellBrush
                     accentColor = CyclePalette.YellowDeep
-                    textColor = if (isDark) CyclePalette.CalendarCouldBeTextDark else CyclePalette.CalendarCouldBeTextLight
+                    textColor = CyclePalette.CalendarCouldBeText
                 }
                 else -> {
-                    bgColor = if (isDark) CyclePalette.CalendarNotFertileDark else CyclePalette.CalendarNotFertileLight
-                    glowColor = if (isDark) CyclePalette.CalendarNotFertileGlowDark else CyclePalette.CalendarNotFertileGlowLight
+                    bgColor = CyclePalette.CalendarNotFertile
+                    defaultBrush = NotFertileCellBrush
                     accentColor = CyclePalette.BlueDeep
-                    textColor = if (isDark) CyclePalette.CalendarNotFertileTextDark else CyclePalette.CalendarNotFertileTextLight
+                    textColor = CyclePalette.CalendarNotFertileText
                 }
             }
 
-            // Hue-shifted smooth transitions only on boundary cells (~25% of cells), keeping
-            // solid/vertical-glow fills elsewhere to avoid extra shader work.
+            // Hue-shifted smooth transitions only on boundary cells (~25% of cells), reusing
+            // pre-built vertical-gradient brushes elsewhere for zero per-recomposition allocations.
             val bgBrush: Brush? = if (!model.hasData) {
                 null
             } else {
@@ -478,7 +500,7 @@ private fun MonthSection(
                     Color(CyclePalette.blendArgb(bgColor.toArgb(), nextColor.toArgb(), 0.34f))
                 }
                 if (leftColor == bgColor && rightColor == bgColor) {
-                    null
+                    defaultBrush
                 } else {
                     Brush.horizontalGradient(listOf(leftColor, bgColor, rightColor))
                 }
@@ -494,7 +516,6 @@ private fun MonthSection(
                 date = info.date,
                 dayNum = idx + 1,
                 bgColor = bgColor,
-                glowColor = glowColor,
                 bgBrush = bgBrush,
                 accentColor = accentColor,
                 textColor = textColor,
@@ -565,11 +586,7 @@ private fun CalendarDayCell(
     val bgModifier = if (visual.bgBrush != null) {
         Modifier.background(visual.bgBrush)
     } else {
-        Modifier.background(
-            Brush.verticalGradient(
-                colors = listOf(visual.glowColor, visual.bgColor)
-            )
-        )
+        Modifier.background(visual.bgColor)
     }
 
     // Crisp luminous top-edge sheen on bright cells, reserving strong rings for Selected, Today, and Predicted.
@@ -660,16 +677,10 @@ private fun CalendarDayCell(
                 val inset = strokeWidth / 2f
                 val corner = CornerRadius(cornerDp.toPx())
                 val rimStroke = Stroke(width = strokeWidth)
-                val rimBrush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.36f),
-                        Color.White.copy(alpha = 0.06f)
-                    )
-                )
                 onDrawWithContent {
                     drawContent()
                     drawRoundRect(
-                        brush = rimBrush,
+                        brush = CellRimBrush,
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2f, size.height - inset * 2f),
                         cornerRadius = corner,
@@ -737,9 +748,9 @@ private fun CalendarDayCell(
 }
 
 private fun calendarWashColor(info: DayClassification, isDark: Boolean): Color = when {
-    info.isLoggedPeriod -> if (isDark) CyclePalette.CalendarPeriodDark else CyclePalette.CalendarPeriodLight
+    info.isLoggedPeriod -> CyclePalette.CalendarPeriod
     info.isPredictedPeriod -> if (isDark) CyclePalette.CalendarPredictedDark else CyclePalette.CalendarPredictedLight
-    info.fertility == FertilityStatus.FERTILE -> if (isDark) CyclePalette.CalendarFertileDark else CyclePalette.CalendarFertileLight
-    info.fertility == FertilityStatus.COULD_BE_FERTILE -> if (isDark) CyclePalette.CalendarCouldBeDark else CyclePalette.CalendarCouldBeLight
-    else -> if (isDark) CyclePalette.CalendarNotFertileDark else CyclePalette.CalendarNotFertileLight
+    info.fertility == FertilityStatus.FERTILE -> CyclePalette.CalendarFertile
+    info.fertility == FertilityStatus.COULD_BE_FERTILE -> CyclePalette.CalendarCouldBe
+    else -> CyclePalette.CalendarNotFertile
 }

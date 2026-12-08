@@ -248,6 +248,10 @@ object CycleCalculator {
         periodLength: Int
     ): DayClassification {
         val avg = model.averageCycleLength
+        val dateEpoch = date.toEpochDay()
+        val firstEpoch = firstStart.toEpochDay()
+        val lastEpoch = lastStart.toEpochDay()
+        val expectedEpoch = lastEpoch + avg
 
         // Single binary search resolves both logged-period membership and cycle anchor in O(log N)
         val searchIdx = sorted.binarySearch(date)
@@ -257,46 +261,47 @@ object CycleCalculator {
         var periodStatus: PeriodStatus? = when {
             searchIdx >= 0 -> PeriodStatus.LOGGED_START
             insertionPoint > 0 &&
-                ChronoUnit.DAYS.between(sorted[insertionPoint - 1], date) < periodLength -> PeriodStatus.LOGGED
+                (dateEpoch - sorted[insertionPoint - 1].toEpochDay()) < periodLength -> PeriodStatus.LOGGED
             else -> null
         }
 
         // 2. Anchor the cycle for this date
-        var cycleAnchor = lastStart
+        val anchorEpoch: Long
         var cycleLengthForAnchor = avg
 
-        if (date.isBefore(firstStart)) {
-            val gap = ChronoUnit.DAYS.between(date, firstStart).toInt()
+        if (dateEpoch < firstEpoch) {
+            val gap = (firstEpoch - dateEpoch).toInt()
             val cyclesBack = (gap + avg - 1) / avg
-            cycleAnchor = firstStart.minusDays((cyclesBack * avg).toLong())
-        } else if (date.isBefore(lastStart)) {
+            anchorEpoch = firstEpoch - cyclesBack.toLong() * avg
+        } else if (dateEpoch < lastEpoch) {
             val anchorIdx = if (searchIdx >= 0) searchIdx else insertionPoint - 1
-            cycleAnchor = sorted[anchorIdx]
-            val actualLen = ChronoUnit.DAYS.between(sorted[anchorIdx], sorted[anchorIdx + 1]).toInt()
+            anchorEpoch = sorted[anchorIdx].toEpochDay()
+            val actualLen = (sorted[anchorIdx + 1].toEpochDay() - anchorEpoch).toInt()
             cycleLengthForAnchor = if (actualLen in 15..60) actualLen else avg
         } else {
-            val daysSinceLast = ChronoUnit.DAYS.between(lastStart, date).toInt()
+            val daysSinceLast = (dateEpoch - lastEpoch).toInt()
             val cycleIndex = daysSinceLast / avg
-            cycleAnchor = lastStart.plusDays((cycleIndex * avg).toLong())
-            cycleLengthForAnchor = avg
+            anchorEpoch = lastEpoch + cycleIndex.toLong() * avg
         }
 
-        val cycleDay = ChronoUnit.DAYS.between(cycleAnchor, date).toInt() + 1
-        val nextPeriodDate = cycleAnchor.plusDays(cycleLengthForAnchor.toLong())
-        val daysSinceLastStart = ChronoUnit.DAYS.between(lastStart, date).toInt()
-        val daysLate = if (!date.isBefore(lastStart) && daysSinceLastStart > avg) {
+        val cycleDay = (dateEpoch - anchorEpoch).toInt() + 1
+        val nextPeriodEpoch = anchorEpoch + cycleLengthForAnchor
+        val nextPeriodDate = LocalDate.ofEpochDay(nextPeriodEpoch)
+        val daysSinceLastStart = (dateEpoch - lastEpoch).toInt()
+        val onOrAfterLastStart = dateEpoch >= lastEpoch
+        val daysLate = if (onOrAfterLastStart && daysSinceLastStart > avg) {
             daysSinceLastStart - avg
         } else {
             0
         }
-        val daysToNextPeriod = if (!date.isBefore(lastStart) && daysSinceLastStart == avg) {
+        val daysToNextPeriod = if (onOrAfterLastStart && daysSinceLastStart == avg) {
             0
         } else {
-            ChronoUnit.DAYS.between(date, nextPeriodDate).toInt()
+            (nextPeriodEpoch - dateEpoch).toInt()
         }
 
         // Predicted period if on or after the current cycle's expected start
-        if (periodStatus == null && !date.isBefore(expectedPeriodDate)) {
+        if (periodStatus == null && dateEpoch >= expectedEpoch) {
             if (cycleDay == 1) {
                 periodStatus = PeriodStatus.PREDICTED_START
             } else if (cycleDay in 2..periodLength) {
@@ -309,12 +314,12 @@ object CycleCalculator {
         val fertileStart = ovulationDay - 2
         val fertileEnd = ovulationDay + 1
 
-        val rawCouldStart = if (model.cyclesUsed > 0 && !date.isBefore(lastStart)) {
+        val rawCouldStart = if (model.cyclesUsed > 0 && onOrAfterLastStart) {
             min(ovulationDay - 5, model.minCycleLength - 18)
         } else {
             ovulationDay - 5
         }
-        val rawCouldEnd = if (model.cyclesUsed > 0 && !date.isBefore(lastStart)) {
+        val rawCouldEnd = if (model.cyclesUsed > 0 && onOrAfterLastStart) {
             max(fertileEnd + 3, model.maxCycleLength - 11)
         } else {
             fertileEnd + 3

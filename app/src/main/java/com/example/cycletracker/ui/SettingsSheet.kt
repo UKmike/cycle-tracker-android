@@ -105,7 +105,6 @@ internal fun SettingsSheet(
                         )
                         Text(
                             text = "Adjusts period shading and early-fertile bounds",
-                            fontFamily = MayaFontFamily,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -126,7 +125,6 @@ internal fun SettingsSheet(
                         ) {
                             Text(
                                 text = "−",
-                                fontFamily = MayaFontFamily,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -150,7 +148,6 @@ internal fun SettingsSheet(
                         ) {
                             Text(
                                 text = "+",
-                                fontFamily = MayaFontFamily,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -187,13 +184,11 @@ internal fun SettingsSheet(
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = "Period approaching",
-                            fontFamily = MayaFontFamily,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = "Notify at 9:00 AM before expected start",
-                            fontFamily = MayaFontFamily,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -216,7 +211,6 @@ internal fun SettingsSheet(
                     ) {
                         Text(
                             text = "Lead time:",
-                            fontFamily = MayaFontFamily,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -225,7 +219,7 @@ internal fun SettingsSheet(
                                 selected = settings.periodReminderDaysBefore == days,
                                 onClick = { onTogglePeriodReminder(true, days) },
                                 shape = CircleShape,
-                                label = { Text("${days}d", fontFamily = MayaFontFamily, fontSize = 12.sp) }
+                                label = { Text("${days}d", fontSize = 12.sp) }
                             )
                         }
                     }
@@ -239,13 +233,11 @@ internal fun SettingsSheet(
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = "Fertile window start",
-                            fontFamily = MayaFontFamily,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = "Notify at 9:00 AM on the first fertile day",
-                            fontFamily = MayaFontFamily,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -287,7 +279,6 @@ internal fun SettingsSheet(
                                 } else {
                                     "Set up a screen lock or biometric in Android Settings first"
                                 },
-                                fontFamily = MayaFontFamily,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -310,7 +301,6 @@ internal fun SettingsSheet(
                 )
                 Text(
                     text = "Export or restore your history as a private JSON file on your device.",
-                    fontFamily = MayaFontFamily,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -329,7 +319,7 @@ internal fun SettingsSheet(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Export JSON", fontFamily = MayaFontFamily, fontWeight = FontWeight.SemiBold)
+                        Text("Export JSON", fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = onImportClick,
@@ -342,7 +332,7 @@ internal fun SettingsSheet(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Import JSON", fontFamily = MayaFontFamily, fontWeight = FontWeight.SemiBold)
+                        Text("Import JSON", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

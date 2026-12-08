@@ -89,6 +89,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.cycletracker.domain.CycleCalculator
 import kotlinx.coroutines.Dispatchers
@@ -205,31 +206,35 @@ fun CycleApp(
         }
     }
 
+    fun runExport(successMessage: String, writePayload: (String) -> Unit) {
+        val payload = viewModel.exportBackupJson()
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { writePayload(payload) }
+            }
+            showSettingsSheet = false
+            result.onSuccess {
+                showMessage(successMessage)
+            }.onFailure { err ->
+                showMessage("Export failed: ${err.message ?: "unknown error"}")
+            }
+        }
+    }
+
     val createDocContract = remember { CreateBackupDocumentContract() }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = createDocContract
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val appContext = context.applicationContext
-        val payload = viewModel.exportBackupJson()
-        coroutineScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val stream = runCatching {
-                        appContext.contentResolver.openOutputStream(uri, "wt")
-                    }.getOrNull() ?: appContext.contentResolver.openOutputStream(uri)
-                        ?: error("Unable to open destination file.")
-                    stream.use { out ->
-                        out.write(payload.toByteArray(Charsets.UTF_8))
-                        out.flush()
-                    }
-                }
-            }
-            showSettingsSheet = false
-            result.onSuccess {
-                showMessage("Backup exported successfully.")
-            }.onFailure { err ->
-                showMessage("Export failed: ${err.message ?: "unknown error"}")
+        runExport("Backup exported successfully.") { payload ->
+            val stream = runCatching {
+                appContext.contentResolver.openOutputStream(uri, "wt")
+            }.getOrNull() ?: appContext.contentResolver.openOutputStream(uri)
+                ?: error("Unable to open destination file.")
+            stream.use { out ->
+                out.write(payload.toByteArray(Charsets.UTF_8))
+                out.flush()
             }
         }
     }
@@ -291,33 +296,22 @@ fun CycleApp(
 
     fun exportDirectlyToDownloads(fileName: String) {
         val appContext = context.applicationContext
-        val payload = viewModel.exportBackupJson()
-        coroutineScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        val values = ContentValues().apply {
-                            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-                            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                        }
-                        val resolver = appContext.contentResolver
-                        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                            ?: error("Unable to create file in Downloads.")
-                        resolver.openOutputStream(uri)?.use { out ->
-                            out.write(payload.toByteArray(Charsets.UTF_8))
-                            out.flush()
-                        } ?: error("Unable to write to Downloads.")
-                    } else {
-                        error("No file picker available on this device.")
-                    }
+        runExport("Saved to Downloads/$fileName") { payload ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 }
-            }
-            showSettingsSheet = false
-            result.onSuccess {
-                showMessage("Saved to Downloads/$fileName")
-            }.onFailure { err ->
-                showMessage("Export failed: ${err.message ?: "unknown error"}")
+                val resolver = appContext.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: error("Unable to create file in Downloads.")
+                resolver.openOutputStream(uri)?.use { out ->
+                    out.write(payload.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                } ?: error("Unable to write to Downloads.")
+            } else {
+                error("No file picker available on this device.")
             }
         }
     }
@@ -386,6 +380,7 @@ fun CycleApp(
     }
 
     // Refresh on resume and at the exact next midnight or midday (transition day) boundary
+    // while the activity is started (zero background coroutine timers while stopped).
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -397,11 +392,13 @@ fun CycleApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(state.today, state.needsMiddayRefreshToday, state.isAfterNoon) {
-        val nextBoundaryMs = CyclePalette.computeNextRefreshMillis(state.needsMiddayRefreshToday)
-        val waitMs = (nextBoundaryMs - System.currentTimeMillis()).coerceAtLeast(1_000L)
-        delay(waitMs)
-        viewModel.refreshTimeStateIfNeeded()
+    LaunchedEffect(lifecycleOwner, state.today, state.needsMiddayRefreshToday, state.isAfterNoon) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val nextBoundaryMs = CyclePalette.computeNextRefreshMillis(state.needsMiddayRefreshToday)
+            val waitMs = (nextBoundaryMs - System.currentTimeMillis()).coerceAtLeast(1_000L)
+            delay(waitMs)
+            viewModel.refreshTimeStateIfNeeded()
+        }
     }
 
     if (showHistoryPage) {
@@ -448,6 +445,7 @@ fun CycleApp(
                 state = state,
                 snackbarHostState = homeSnackbarHostState,
                 scrollToDateRequest = pendingJumpDate,
+                pauseAnimations = showSettingsSheet || showPasteImportDialog,
                 onScrollRequestConsumed = { pendingJumpDate = null },
                 onLoadSample = viewModel::loadSampleHistory,
                 onOpenHistory = { showHistoryPage = true },
@@ -535,6 +533,7 @@ private fun HomeScreen(
     state: CycleUiState,
     snackbarHostState: SnackbarHostState,
     scrollToDateRequest: LocalDate?,
+    pauseAnimations: Boolean,
     onScrollRequestConsumed: () -> Unit,
     onLoadSample: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -644,7 +643,6 @@ private fun HomeScreen(
                     )
                     Text(
                         text = if (isSelectedLogged) "Remove Period" else "Log Period",
-                        fontFamily = MayaFontFamily,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -714,6 +712,7 @@ private fun HomeScreen(
                         periodStarts = state.periodStarts,
                         model = state.model,
                         periodLength = state.settings.periodLength,
+                        pauseAnimations = pauseAnimations,
                         modifier = Modifier.zIndex(1f)
                     )
 
@@ -780,6 +779,7 @@ private fun HomeScreen(
                         periodStarts = state.periodStarts,
                         model = state.model,
                         periodLength = state.settings.periodLength,
+                        pauseAnimations = pauseAnimations,
                         modifier = Modifier.zIndex(1f)
                     )
 
@@ -836,7 +836,7 @@ private fun HomeHeaderActions(
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (showSample) {
             TextButton(onClick = onLoadSample) {
-                Text("Sample", fontFamily = MayaFontFamily, fontSize = if (compact) 12.sp else 14.sp)
+                Text("Sample", fontSize = if (compact) 12.sp else 14.sp)
             }
         }
         IconButton(
@@ -874,7 +874,6 @@ private fun LegendItem(color: Color, label: String, modifier: Modifier = Modifie
         Spacer(Modifier.width(6.dp))
         Text(
             text = label,
-            fontFamily = MayaFontFamily,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant

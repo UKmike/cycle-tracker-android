@@ -14,6 +14,9 @@ data class CycleBackup(
 object CycleBackupCodec {
 
     private const val FORMAT_VERSION = 1
+    private val STARTS_REGEX = Regex(""""periodStarts"\s*:\s*\[([^\]]*)]""")
+    private val ITEM_REGEX = Regex(""""([^"]+)"""")
+    private val LENGTH_REGEX = Regex(""""periodLength"\s*:\s*(\d+)""")
 
     fun encode(
         periodStarts: List<LocalDate>,
@@ -50,25 +53,22 @@ object CycleBackupCodec {
             "Backup file must be a JSON object."
         }
 
-        val startsRegex = Regex(""""periodStarts"\s*:\s*\[([^\]]*)]""")
-        val startsMatch = startsRegex.find(trimmed)
+        val startsMatch = STARTS_REGEX.find(trimmed)
             ?: throw IllegalArgumentException("Missing \"periodStarts\" array in backup file.")
 
         val arrayBody = startsMatch.groupValues[1].trim()
         val dates = if (arrayBody.isEmpty()) {
             emptyList()
         } else {
-            val itemRegex = Regex(""""([^"]+)"""")
             val tokens = arrayBody.split(",").map { it.trim() }
             tokens.map { token ->
-                val match = itemRegex.matchEntire(token)
+                val match = ITEM_REGEX.matchEntire(token)
                     ?: throw IllegalArgumentException("Invalid date entry: $token")
                 LocalDate.parse(match.groupValues[1])
             }.distinct().sorted()
         }
 
-        val lengthRegex = Regex(""""periodLength"\s*:\s*(\d+)""")
-        val periodLength = lengthRegex.find(trimmed)
+        val periodLength = LENGTH_REGEX.find(trimmed)
             ?.groupValues?.get(1)?.toIntOrNull()
             ?.coerceIn(CycleCalculator.MIN_PERIOD_LENGTH, CycleCalculator.MAX_PERIOD_LENGTH)
             ?: CycleCalculator.DEFAULT_PERIOD_LENGTH

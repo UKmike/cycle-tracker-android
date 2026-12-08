@@ -67,7 +67,7 @@ class CycleRepository(private val context: Context) {
             .putStringSet(KEY_PERIOD_STARTS, sorted.mapTo(HashSet(sorted.size)) { it.toString() })
             .putInt(KEY_PERIOD_LENGTH, updatedSettings.periodLength)
             .apply()
-        CycleWidgetProvider.updateAllWidgets(appContext)
+        CycleWidgetProvider.updateAllWidgetsAsync(appContext, startsOverride = sorted, settingsOverride = updatedSettings)
         CycleReminderScheduler.reschedule(appContext, sorted, updatedSettings)
         return sorted to updatedSettings
     }
@@ -91,15 +91,27 @@ class CycleRepository(private val context: Context) {
             .putBoolean(KEY_APP_LOCK_ENABLED, updated.appLockEnabled)
             .apply()
 
-        if (old.periodLength != updated.periodLength) {
-            CycleWidgetProvider.updateAllWidgets(appContext)
-        }
-        if (old.periodReminderEnabled != updated.periodReminderEnabled ||
+        val needsWidgetUpdate = old.periodLength != updated.periodLength
+        val needsReminderUpdate = old.periodReminderEnabled != updated.periodReminderEnabled ||
             old.periodReminderDaysBefore != updated.periodReminderDaysBefore ||
             old.fertileReminderEnabled != updated.fertileReminderEnabled ||
             old.periodLength != updated.periodLength
-        ) {
-            CycleReminderScheduler.reschedule(appContext, settingsOverride = updated)
+        if (needsWidgetUpdate || needsReminderUpdate) {
+            val starts = getPeriodStarts()
+            if (needsWidgetUpdate) {
+                CycleWidgetProvider.updateAllWidgetsAsync(
+                    appContext,
+                    startsOverride = starts,
+                    settingsOverride = updated
+                )
+            }
+            if (needsReminderUpdate) {
+                CycleReminderScheduler.reschedule(
+                    appContext,
+                    startsOverride = starts,
+                    settingsOverride = updated
+                )
+            }
         }
         return updated
     }
@@ -124,8 +136,9 @@ class CycleRepository(private val context: Context) {
         prefs.edit()
             .putStringSet(KEY_PERIOD_STARTS, dates.mapTo(HashSet(dates.size)) { it.toString() })
             .apply()
-        CycleWidgetProvider.updateAllWidgets(appContext)
-        CycleReminderScheduler.reschedule(appContext, startsOverride = sorted)
+        val settings = getSettings()
+        CycleWidgetProvider.updateAllWidgetsAsync(appContext, startsOverride = sorted, settingsOverride = settings)
+        CycleReminderScheduler.reschedule(appContext, startsOverride = sorted, settingsOverride = settings)
         return sorted
     }
 

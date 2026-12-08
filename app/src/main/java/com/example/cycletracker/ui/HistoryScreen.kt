@@ -286,7 +286,6 @@ private fun CycleLengthGraphCard(
                         allCycles.size == 1 -> "1 cycle"
                         else -> "${allCycles.size} cycles"
                     },
-                    fontFamily = MayaFontFamily,
                     fontSize = 11.sp,
                     color = labelColor
                 )
@@ -295,7 +294,6 @@ private fun CycleLengthGraphCard(
             if (recentCycles.isEmpty()) {
                 Text(
                     text = "Log at least 2 period start dates to see your cycle length graph.",
-                    fontFamily = MayaFontFamily,
                     fontSize = 12.sp,
                     color = labelColor
                 )
@@ -323,9 +321,9 @@ private fun CycleLengthGraphCard(
                         verticalArrangement = Arrangement.SpaceBetween,
                         horizontalAlignment = Alignment.End
                     ) {
-                        Text("${maxY}d", fontFamily = MayaFontFamily, fontSize = 10.sp, color = labelColor)
-                        Text("${midY}d", fontFamily = MayaFontFamily, fontSize = 10.sp, color = labelColor)
-                        Text("${minY}d", fontFamily = MayaFontFamily, fontSize = 10.sp, color = labelColor)
+                        Text("${maxY}d", fontSize = 10.sp, color = labelColor)
+                        Text("${midY}d", fontSize = 10.sp, color = labelColor)
+                        Text("${minY}d", fontSize = 10.sp, color = labelColor)
                     }
 
                     Spacer(Modifier.width(6.dp))
@@ -631,14 +629,12 @@ private fun CycleLengthGraphCard(
                 ) {
                     Text(
                         recentCycles.first().first.format(CyclePalette.AXIS_DATE_FMT),
-                        fontFamily = MayaFontFamily,
                         fontSize = 10.sp,
                         color = labelColor
                     )
                     if (recentCycles.size >= 3) {
                         Text(
                             recentCycles[recentCycles.size / 2].first.format(CyclePalette.AXIS_DATE_FMT),
-                            fontFamily = MayaFontFamily,
                             fontSize = 10.sp,
                             color = labelColor
                         )
@@ -646,7 +642,6 @@ private fun CycleLengthGraphCard(
                     if (recentCycles.size >= 2) {
                         Text(
                             recentCycles.last().first.format(CyclePalette.AXIS_DATE_FMT),
-                            fontFamily = MayaFontFamily,
                             fontSize = 10.sp,
                             color = labelColor
                         )
@@ -734,7 +729,6 @@ private fun InsightsCard(model: CycleModel, compact: Boolean = false) {
                 )
                 Text(
                     text = if (model.cyclesUsed == 0) "Default (28d)" else "Adapted (${model.cyclesUsed} cycles)",
-                    fontFamily = MayaFontFamily,
                     fontSize = if (compact) 10.sp else 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -772,7 +766,6 @@ private fun StatTile(
         ) {
             Text(
                 text = label,
-                fontFamily = MayaFontFamily,
                 fontSize = if (compact) 10.sp else 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -799,9 +792,8 @@ private fun HistoryCard(
     modifier: Modifier = Modifier
 ) {
     val sortedDesc = remember(periodStarts) { periodStarts.asReversed() }
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val pillBg = if (isDark) CyclePalette.CalendarPeriodDark else CyclePalette.CalendarPeriodLight
-    val pillFg = if (isDark) CyclePalette.CalendarPeriodTextDark else CyclePalette.CalendarPeriodTextLight
+    val pillBg = CyclePalette.CalendarPeriod
+    val pillFg = CyclePalette.CalendarPeriodText
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -828,7 +820,6 @@ private fun HistoryCard(
                 if (sortedDesc.isNotEmpty()) {
                     Text(
                         text = "Tap a date to jump",
-                        fontFamily = MayaFontFamily,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -856,7 +847,6 @@ private fun HistoryCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "Log your latest period start to begin tracking your cycle and fertile windows.",
-                        fontFamily = MayaFontFamily,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -877,7 +867,7 @@ private fun HistoryCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Log First Period", fontFamily = MayaFontFamily, fontWeight = FontWeight.SemiBold)
+                        Text("Log First Period", fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else {
@@ -889,7 +879,6 @@ private fun HistoryCard(
                 ) {
                     Text(
                         text = "Start Date",
-                        fontFamily = MayaFontFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -897,7 +886,6 @@ private fun HistoryCard(
                     )
                     Text(
                         text = "Cycle Days",
-                        fontFamily = MayaFontFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -953,7 +941,6 @@ private fun HistoryCard(
                                 } else {
                                     Text(
                                         text = "Current",
-                                        fontFamily = MayaFontFamily,
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -136,6 +136,30 @@ class CyclePaletteTest {
         assertEquals(0.0f, CyclePalette.shortestCircularDelta(1.02f, 0.02f), 1e-4f)
     }
 
+    @Test
+    fun ringLayoutExtractsAndMorphsPhaseBoundariesSmoothly() {
+        val start = LocalDate.of(2026, 9, 1)
+        val colors28 = CyclePalette.computeCycleDayArgbColors(listOf(start), CycleCalculator.computeModel(listOf(start)))
+        val layout28 = CyclePalette.extractRingLayout(colors28)
+        assertEquals(5f / 28f, layout28.periodEnd, 1e-4f)
+        assertEquals(11f / 28f, layout28.fertileStart, 1e-4f)
+        assertEquals(15f / 28f, layout28.fertileEnd, 1e-4f)
+
+        val shortStarts = listOf(start, start.plusDays(24))
+        val colors24 = CyclePalette.computeCycleDayArgbColors(shortStarts, CycleCalculator.computeModel(shortStarts))
+        val layout24 = CyclePalette.extractRingLayout(colors24)
+        val mid = CyclePalette.lerpRingLayout(layout28, layout24, 0.5f)
+        assertTrue(mid.periodEnd > layout28.periodEnd && mid.periodEnd < layout24.periodEnd)
+        assertTrue(mid.fertileStart < layout28.fertileStart && mid.fertileStart > layout24.fertileStart)
+
+        // Smooth sampling across the morphed layout stays bright with no dark dips
+        for (i in 0 until 112) {
+            val u = (i + 0.5f) / 112f
+            val sampled = CyclePalette.sampleSmoothLayoutColorArgb(mid, u)
+            assertTrue("Morphed ring sample darkened unexpectedly", CyclePalette.rgbToVal(sampled) >= 0.65f)
+        }
+    }
+
     private fun contrastRatio(argb1: Int, argb2: Int): Double {
         val l1 = relativeLuminance(argb1)
         val l2 = relativeLuminance(argb2)

@@ -308,23 +308,6 @@ internal fun HomeWidgetPreviewCard(
     val ringBackingColor = MaterialTheme.colorScheme.background
     val animationsPaused = rememberPauseAnimations(isObscured = pauseAnimations)
 
-    // Adaptive prediction "thinking -> settled" perimeter sweep whenever logged history updates
-    val recalculationSweep = remember { Animatable(0f) }
-    var lastObservedStarts by remember { mutableStateOf(periodStarts) }
-    LaunchedEffect(periodStarts, animationsPaused) {
-        if (periodStarts != lastObservedStarts) {
-            lastObservedStarts = periodStarts
-            if (!animationsPaused && periodStarts.isNotEmpty()) {
-                recalculationSweep.snapTo(0.01f)
-                recalculationSweep.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 760, easing = FastOutSlowInEasing)
-                )
-                recalculationSweep.snapTo(0f)
-            }
-        }
-    }
-
     val isPeriodWave = todayInfo.isAnyPeriod
     val isFertileWave = !isPeriodWave && todayInfo.fertility == FertilityStatus.FERTILE
     val isNotFertileWave = !isPeriodWave && todayInfo.fertility == FertilityStatus.NOT_FERTILE
@@ -617,95 +600,21 @@ internal fun HomeWidgetPreviewCard(
         }
 
         if (cycleColors.isNotEmpty()) {
-            // 2. Pre-rendered static cycle perimeter ring (backing track + 224 smooth
-            //    perceptual hue-shifted segments + top-center tick) cached into a native-1x Bitmap.
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .drawWithCache {
-                        val w = size.width
-                        val h = size.height
-                        if (w <= 0f || h <= 0f) {
-                            return@drawWithCache onDrawBehind {}
-                        }
-                        val strokeWidth = 5.5.dp.toPx()
-                        val backingExtra = 3.dp.toPx()
-                        val tickStroke = 2.dp.toPx()
-                        val pad = ceil(strokeWidth + 4.dp.toPx()).toInt()
-                        val bmpW = max(1, ceil(w).toInt() + pad * 2)
-                        val bmpH = max(1, ceil(h).toInt() + pad * 2)
-                        val ringBitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
-                        val offCanvas = AndroidCanvas(ringBitmap)
-                        offCanvas.translate(pad.toFloat(), pad.toFloat())
+            val targetRingLayout = remember(cycleColors) {
+                CyclePalette.extractRingLayout(cycleColors)
+            }
 
-                        val inset = strokeWidth / 2f
-                        val cornerRadius = 28.dp.toPx().coerceAtMost(
-                            (size.minDimension - strokeWidth) / 2f
-                        )
-                        val top = inset
-                        val midX = w / 2f
-
-                        val perimeter = buildAndroidPerimeterPath(
-                            width = w,
-                            height = h,
-                            inset = inset,
-                            cornerRadius = cornerRadius
-                        )
-
-                        // Backing track matches theme canvas for clean floating halo separation
-                        val backingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            style = Paint.Style.STROKE
-                            this.strokeWidth = strokeWidth + backingExtra
-                            strokeCap = Paint.Cap.BUTT
-                            color = ringBackingColor.toArgb()
-                        }
-                        offCanvas.drawPath(perimeter, backingPaint)
-
-                        // Smooth arc-length-accurate hue-shifted "1 + 1 = 3" color segments
-                        val pm = AndroidPathMeasure(perimeter, false)
-                        val totalLength = pm.length
-                        val segPath = AndroidPath()
-                        val segPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            style = Paint.Style.STROKE
-                            this.strokeWidth = strokeWidth
-                            strokeCap = Paint.Cap.BUTT
-                        }
-                        val count = cycleColors.size
-                        val totalSteps = count * 4
-                        for (step in 0 until totalSteps) {
-                            val d0 = totalLength * step / totalSteps
-                            val d1 = min(totalLength, totalLength * (step + 1) / totalSteps + 0.6f)
-                            val dayPos = count * (step + 0.5f) / totalSteps
-                            segPath.reset()
-                            pm.getSegment(d0, d1, segPath, true)
-                            segPaint.color = CyclePalette.sampleSmoothCycleColorArgb(cycleColors, dayPos)
-                            offCanvas.drawPath(segPath, segPaint)
-                        }
-
-                        // Top-center tick marking Cycle Day 1 (period start)
-                        val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            style = Paint.Style.STROKE
-                            this.strokeWidth = tickStroke
-                            strokeCap = Paint.Cap.ROUND
-                            color = if (isDark) android.graphics.Color.WHITE else 0xFF0F172A.toInt()
-                        }
-                        offCanvas.drawLine(
-                            midX, top - strokeWidth * 0.58f,
-                            midX, top + strokeWidth * 0.58f,
-                            tickPaint
-                        )
-
-                        val padF = pad.toFloat()
-                        onDrawBehind {
-                            drawIntoCanvas { canvas ->
-                                canvas.nativeCanvas.drawBitmap(ringBitmap, -padF, -padF, null)
-                            }
-                        }
-                    }
+            // 2. Cycle perimeter ring with Material 3 spring color-band morphing when cycle/period
+            //    lengths change, backed by a single cached Bitmap blit when settled.
+            MorphingCycleRingOverlay(
+                targetLayout = targetRingLayout,
+                ringBackingColor = ringBackingColor,
+                isDark = isDark,
+                animationsPaused = animationsPaused,
+                modifier = Modifier.matchParentSize()
             )
 
-            // 3. Bioluminescent ring boost synced to the floating wave dot + adaptive
-            //    recalculation light sweep when the cycle model adapts to a new log entry.
+            // 3. Bioluminescent ring boost synced to the floating wave dot.
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -722,12 +631,8 @@ internal fun HomeWidgetPreviewCard(
                             strokeWidth = strokeWidth,
                             cornerRadius = cornerRadius
                         )
-                        val pm = PathMeasure().apply { setPath(perimeter, forceClosed = false) }
-                        val totalLen = pm.length
-                        val sweepSeg = Path()
                         val brush = cycleRingSweepBrush(size, cycleColors)
                         val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                        val sweepStroke = Stroke(width = strokeWidth * 1.15f, cap = StrokeCap.Round)
 
                         onDrawBehind {
                             val b = dotGlowLevel()
@@ -739,21 +644,6 @@ internal fun HomeWidgetPreviewCard(
                                     alpha = boostAlpha,
                                     style = stroke,
                                     blendMode = if (isDark) BlendMode.Plus else BlendMode.SrcOver
-                                )
-                            }
-
-                            val sweep = recalculationSweep.value
-                            if (sweep > 0.005f && sweep < 0.995f && totalLen > 0f) {
-                                val segLen = totalLen * 0.22f
-                                val head = totalLen * sweep
-                                val tail = (head - segLen).coerceAtLeast(0f)
-                                val fade = sin(sweep * PI).toFloat().coerceIn(0f, 1f)
-                                sweepSeg.reset()
-                                pm.getSegment(tail, head, sweepSeg, startWithMoveTo = true)
-                                drawPath(
-                                    path = sweepSeg,
-                                    color = Color.White.copy(alpha = fade * (if (isDark) 0.85f else 0.72f)),
-                                    style = sweepStroke
                                 )
                             }
                         }
@@ -787,6 +677,138 @@ internal fun HomeWidgetPreviewCard(
             }
         }
     }
+}
+
+private val RingMorphSpring = spring<Float>(
+    dampingRatio = 0.82f,
+    stiffness = 220f,
+    visibilityThreshold = 0.001f
+)
+
+@Composable
+private fun MorphingCycleRingOverlay(
+    targetLayout: CyclePalette.CycleRingLayout,
+    ringBackingColor: Color,
+    isDark: Boolean,
+    animationsPaused: Boolean,
+    modifier: Modifier = Modifier
+) {
+    var fromLayout by remember { mutableStateOf(targetLayout) }
+    var toLayout by remember { mutableStateOf(targetLayout) }
+    val morphProgress = remember { Animatable(1f) }
+
+    LaunchedEffect(targetLayout, animationsPaused) {
+        if (targetLayout == toLayout) return@LaunchedEffect
+        if (animationsPaused) {
+            fromLayout = targetLayout
+            toLayout = targetLayout
+            morphProgress.snapTo(1f)
+        } else {
+            fromLayout = CyclePalette.lerpRingLayout(fromLayout, toLayout, morphProgress.value)
+            toLayout = targetLayout
+            morphProgress.snapTo(0f)
+            morphProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = RingMorphSpring
+            )
+            fromLayout = targetLayout
+        }
+    }
+
+    Box(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) {
+                return@drawWithCache onDrawBehind {}
+            }
+            val strokeWidth = 5.5.dp.toPx()
+            val backingExtra = 3.dp.toPx()
+            val tickStroke = 2.dp.toPx()
+            val pad = ceil(strokeWidth + 4.dp.toPx()).toInt()
+            val padF = pad.toFloat()
+            val bmpW = max(1, ceil(w).toInt() + pad * 2)
+            val bmpH = max(1, ceil(h).toInt() + pad * 2)
+            val ringBitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+            val offCanvas = AndroidCanvas(ringBitmap)
+            offCanvas.translate(padF, padF)
+
+            val inset = strokeWidth / 2f
+            val cornerRadius = 28.dp.toPx().coerceAtMost(
+                (size.minDimension - strokeWidth) / 2f
+            )
+            val top = inset
+            val midX = w / 2f
+
+            val perimeter = buildAndroidPerimeterPath(
+                width = w,
+                height = h,
+                inset = inset,
+                cornerRadius = cornerRadius
+            )
+
+            val backingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                this.strokeWidth = strokeWidth + backingExtra
+                strokeCap = Paint.Cap.BUTT
+                color = ringBackingColor.toArgb()
+            }
+            val segPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                this.strokeWidth = strokeWidth
+                strokeCap = Paint.Cap.BUTT
+            }
+            val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                this.strokeWidth = tickStroke
+                strokeCap = Paint.Cap.ROUND
+                color = if (isDark) android.graphics.Color.WHITE else 0xFF0F172A.toInt()
+            }
+
+            // Pre-extract 112 arc-length perimeter segments once per layout size so morph frames
+            // only update segment paint colors with zero PathMeasure or Bitmap allocations.
+            val totalSteps = 112
+            val pm = AndroidPathMeasure(perimeter, false)
+            val totalLength = pm.length
+            val segments = Array(totalSteps) { step ->
+                val d0 = totalLength * step / totalSteps
+                val d1 = min(totalLength, totalLength * (step + 1) / totalSteps + 0.6f)
+                AndroidPath().also { seg -> pm.getSegment(d0, d1, seg, true) }
+            }
+
+            var lastRenderedLayout: CyclePalette.CycleRingLayout? = null
+
+            onDrawBehind {
+                val currentLayout = if (fromLayout == toLayout) {
+                    toLayout
+                } else {
+                    CyclePalette.lerpRingLayout(fromLayout, toLayout, morphProgress.value)
+                }
+
+                if (currentLayout != lastRenderedLayout) {
+                    lastRenderedLayout = currentLayout
+                    ringBitmap.eraseColor(android.graphics.Color.TRANSPARENT)
+                    offCanvas.drawPath(perimeter, backingPaint)
+                    for (step in 0 until totalSteps) {
+                        segPaint.color = CyclePalette.sampleSmoothLayoutColorArgb(
+                            layout = currentLayout,
+                            u = (step + 0.5f) / totalSteps
+                        )
+                        offCanvas.drawPath(segments[step], segPaint)
+                    }
+                    offCanvas.drawLine(
+                        midX, top - strokeWidth * 0.58f,
+                        midX, top + strokeWidth * 0.58f,
+                        tickPaint
+                    )
+                }
+
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.drawBitmap(ringBitmap, -padF, -padF, null)
+                }
+            }
+        }
+    )
 }
 
 internal fun buildAndroidPerimeterPath(

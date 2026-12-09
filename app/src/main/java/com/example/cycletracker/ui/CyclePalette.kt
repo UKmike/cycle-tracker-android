@@ -363,6 +363,118 @@ object CyclePalette {
     }
 
     /**
+     * Normalized [0f..1f] phase-boundary layout of a cycle ring so color bands can physically
+     * morph/slide to their new spans when cycle or period length changes.
+     */
+    data class CycleRingLayout(
+        val periodEnd: Float,
+        val could1Start: Float,
+        val fertileStart: Float,
+        val fertileEnd: Float,
+        val could2End: Float,
+        val cycleDays: Float
+    )
+
+    fun extractRingLayout(colors: IntArray): CycleRingLayout {
+        val count = colors.size
+        if (count == 0) return CycleRingLayout(0f, 0f, 0f, 0f, 0f, 1f)
+        val n = count.toFloat()
+
+        var periodEndIdx = 0
+        while (periodEndIdx < count && colors[periodEndIdx] == ARGB_RED_PERIOD) {
+            periodEndIdx++
+        }
+
+        var firstGreen = -1
+        var lastGreen = -1
+        for (i in periodEndIdx until count) {
+            if (colors[i] == ARGB_GREEN_BRIGHT || colors[i] == ARGB_GREEN_FERTILE) {
+                if (firstGreen < 0) firstGreen = i
+                lastGreen = i
+            }
+        }
+
+        if (firstGreen < 0) {
+            val pEnd = periodEndIdx / n
+            return CycleRingLayout(pEnd, pEnd, pEnd, pEnd, pEnd, n)
+        }
+
+        var could1Idx = firstGreen
+        while (could1Idx > periodEndIdx && colors[could1Idx - 1] == ARGB_YELLOW_COULD_BE) {
+            could1Idx--
+        }
+        var could2EndIdx = lastGreen + 1
+        while (could2EndIdx < count && colors[could2EndIdx] == ARGB_YELLOW_COULD_BE) {
+            could2EndIdx++
+        }
+
+        return CycleRingLayout(
+            periodEnd = periodEndIdx / n,
+            could1Start = could1Idx / n,
+            fertileStart = firstGreen / n,
+            fertileEnd = (lastGreen + 1) / n,
+            could2End = could2EndIdx / n,
+            cycleDays = n
+        )
+    }
+
+    fun lerpRingLayout(from: CycleRingLayout, to: CycleRingLayout, t: Float): CycleRingLayout {
+        fun lerpClamped(a: Float, b: Float) = (a + (b - a) * t).coerceIn(0f, 1f)
+        val pEnd = lerpClamped(from.periodEnd, to.periodEnd)
+        val c1 = lerpClamped(from.could1Start, to.could1Start).coerceAtLeast(pEnd)
+        val fStart = lerpClamped(from.fertileStart, to.fertileStart).coerceAtLeast(c1)
+        val fEnd = lerpClamped(from.fertileEnd, to.fertileEnd).coerceAtLeast(fStart)
+        val c2 = lerpClamped(from.could2End, to.could2End).coerceAtLeast(fEnd)
+        val days = (from.cycleDays + (to.cycleDays - from.cycleDays) * t).coerceAtLeast(1f)
+        return CycleRingLayout(pEnd, c1, fStart, fEnd, c2, days)
+    }
+
+    private fun phaseColorAt(layout: CycleRingLayout, u: Float): Int = when {
+        u < layout.periodEnd -> ARGB_RED_PERIOD
+        u < layout.could1Start -> ARGB_BLUE_NOT_FERTILE
+        u < layout.fertileStart -> ARGB_YELLOW_COULD_BE
+        u < layout.fertileEnd -> ARGB_GREEN_BRIGHT
+        u < layout.could2End -> ARGB_YELLOW_COULD_BE
+        else -> ARGB_BLUE_NOT_FERTILE
+    }
+
+    /**
+     * Raised-cosine gamma-2.0 linear-light sampler over a continuous [CycleRingLayout] at
+     * normalized perimeter fraction [u] in [0f..1f). Zero heap allocations.
+     */
+    fun sampleSmoothLayoutColorArgb(
+        layout: CycleRingLayout,
+        u: Float,
+        blendRadiusDays: Float = 1.15f
+    ): Int {
+        val radius = (blendRadiusDays / layout.cycleDays).coerceIn(0.005f, 0.25f)
+        var wSum = 0f
+        var r2Sum = 0f
+        var g2Sum = 0f
+        var b2Sum = 0f
+        val halfSamples = 3
+        for (k in -halfSamples..halfSamples) {
+            val frac = k.toFloat() / (halfSamples + 1)
+            val sampleU = u + frac * radius
+            if (sampleU < 0f || sampleU > 1f) continue
+            val weight = 0.5f * (1f + cos((PI * abs(frac)).toFloat()))
+            val c = phaseColorAt(layout, sampleU)
+            val r = ((c ushr 16) and 0xFF) / 255f
+            val g = ((c ushr 8) and 0xFF) / 255f
+            val b = (c and 0xFF) / 255f
+            r2Sum += r * r * weight
+            g2Sum += g * g * weight
+            b2Sum += b * b * weight
+            wSum += weight
+        }
+        if (wSum <= 0f) return phaseColorAt(layout, u.coerceIn(0f, 1f))
+        val r = (sqrt((r2Sum / wSum).coerceAtLeast(0f)) * 255f).roundToInt().coerceIn(0, 255)
+        val g = (sqrt((g2Sum / wSum).coerceAtLeast(0f)) * 255f).roundToInt().coerceIn(0, 255)
+        val bl = (sqrt((b2Sum / wSum).coerceAtLeast(0f)) * 255f).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or bl
+    }
+
+    /**
      * Shortest signed arc delta in (-0.5f, +0.5f] along the normalized [0f, 1f) cycle perimeter,
      * so jumping across the top-center Day 1 tick wraps smoothly instead of backtracking the whole ring.
      */

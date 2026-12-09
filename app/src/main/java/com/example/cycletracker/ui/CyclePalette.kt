@@ -362,6 +362,19 @@ object CyclePalette {
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or bl
     }
 
+    /**
+     * Shortest signed arc delta in (-0.5f, +0.5f] along the normalized [0f, 1f) cycle perimeter,
+     * so jumping across the top-center Day 1 tick wraps smoothly instead of backtracking the whole ring.
+     */
+    fun shortestCircularDelta(fromFraction: Float, toFraction: Float): Float {
+        val current = ((fromFraction % 1f) + 1f) % 1f
+        val target = ((toFraction % 1f) + 1f) % 1f
+        var delta = target - current
+        if (delta > 0.5f) delta -= 1f
+        else if (delta < -0.5f) delta += 1f
+        return delta
+    }
+
     internal fun rgbToVal(argb: Int): Float {
         val r = ((argb ushr 16) and 0xFF) / 255f
         val g = ((argb ushr 8) and 0xFF) / 255f

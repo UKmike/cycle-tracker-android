@@ -124,6 +124,18 @@ class CyclePaletteTest {
         assertNull(CyclePalette.resolveMidStageTransition(day5, day6, day7, hasData = true, nowTime = LocalTime.of(15, 0)))
     }
 
+    @Test
+    fun circularMarkerDeltaFollowsShortestArcAcrossCycleBoundary() {
+        // Early period start: Day 24/28 (~0.84) -> Day 1/28 (~0.02) travels clockwise (+0.18) across Day 1 tick
+        assertEquals(0.18f, CyclePalette.shortestCircularDelta(0.84f, 0.02f), 1e-4f)
+        // Undo early period start: Day 1/28 (~0.02) -> Day 24/28 (~0.84) travels counter-clockwise (-0.18)
+        assertEquals(-0.18f, CyclePalette.shortestCircularDelta(0.02f, 0.84f), 1e-4f)
+        // Normal forward step: 0.20 -> 0.45 travels clockwise (+0.25)
+        assertEquals(0.25f, CyclePalette.shortestCircularDelta(0.20f, 0.45f), 1e-4f)
+        // Unwrapped spring overshoot input normalizes cleanly
+        assertEquals(0.0f, CyclePalette.shortestCircularDelta(1.02f, 0.02f), 1e-4f)
+    }
+
     private fun contrastRatio(argb1: Int, argb2: Int): Double {
         val l1 = relativeLuminance(argb1)
         val l2 = relativeLuminance(argb2)

@@ -15,14 +15,18 @@ import android.graphics.RectF
 import android.graphics.SweepGradient
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,6 +70,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -87,6 +92,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
@@ -775,6 +781,7 @@ internal fun HomeWidgetPreviewCard(
                     phaseArgb = cycleColors[clampedIndex],
                     partnerPhaseArgb = partnerIndex?.let { cycleColors[it] },
                     pulseProvider = pulseProvider,
+                    animationsPaused = animationsPaused,
                     modifier = Modifier.matchParentSize()
                 )
             }
@@ -859,17 +866,61 @@ private fun populateWidgetPerimeterPath(
     path.lineTo(midX, top)
 }
 
+private val MarkerSpatialSpring = spring<Float>(
+    dampingRatio = 0.75f,
+    stiffness = 220f,
+    visibilityThreshold = 0.0005f
+)
+private val MarkerColorSpring = spring<Color>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 300f
+)
+
 @Composable
 private fun PulsingDayMarkerOverlay(
     dayFraction: Float,
     phaseArgb: Int,
     partnerPhaseArgb: Int?,
     pulseProvider: () -> Float,
+    animationsPaused: Boolean,
     modifier: Modifier = Modifier
 ) {
     val packed = CyclePalette.markerColorsArgb(phaseArgb, partnerPhaseArgb)
-    val haloColor = Color(CyclePalette.unpackHalo(packed))
-    val dotColor = Color(CyclePalette.unpackDot(packed))
+    val targetHaloColor = Color(CyclePalette.unpackHalo(packed))
+    val targetDotColor = Color(CyclePalette.unpackDot(packed))
+
+    val colorSpec = if (animationsPaused) snap() else MarkerColorSpring
+    val haloColor by animateColorAsState(
+        targetValue = targetHaloColor,
+        animationSpec = colorSpec,
+        label = "markerHaloColor"
+    )
+    val dotColor by animateColorAsState(
+        targetValue = targetDotColor,
+        animationSpec = colorSpec,
+        label = "markerDotColor"
+    )
+
+    // Unwrapped perimeter fraction so Material 3 spring physics glides smoothly across the
+    // top-center 0.0/1.0 seam (e.g. logging an early period start wraps clockwise to Day 1).
+    val animatedFraction = remember { Animatable(dayFraction) }
+    LaunchedEffect(dayFraction, animationsPaused) {
+        val delta = CyclePalette.shortestCircularDelta(animatedFraction.value, dayFraction)
+        if (abs(delta) < 1e-4f) return@LaunchedEffect
+        val normalizedTarget = ((dayFraction % 1f) + 1f) % 1f
+        if (animationsPaused) {
+            animatedFraction.snapTo(normalizedTarget)
+        } else {
+            animatedFraction.animateTo(
+                targetValue = animatedFraction.value + delta,
+                animationSpec = MarkerSpatialSpring
+            )
+            val settled = ((animatedFraction.value % 1f) + 1f) % 1f
+            if (animatedFraction.value != settled) {
+                animatedFraction.snapTo(settled)
+            }
+        }
+    }
 
     Box(
         modifier = modifier.drawWithCache {
@@ -887,9 +938,10 @@ private fun PulsingDayMarkerOverlay(
             )
             val pathMeasure = PathMeasure()
             pathMeasure.setPath(perimeterPath, forceClosed = false)
-            val markerPos = pathMeasure.getPosition(pathMeasure.length * dayFraction)
+            val pathLength = pathMeasure.length
             val haloRadius = 9.5.dp.toPx()
             val dotRadius = 5.8.dp.toPx()
+            val bloomRadius = haloRadius * 1.9f
             val maxRippleExpand = 13.5.dp.toPx()
             val baseRippleStroke = 2.dp.toPx()
             val rippleStrokes = Array(4) { i ->
@@ -897,13 +949,18 @@ private fun PulsingDayMarkerOverlay(
             }
             val softBloomBrush = Brush.radialGradient(
                 colors = listOf(haloColor.copy(alpha = 0.65f), Color.Transparent),
-                center = markerPos,
-                radius = haloRadius * 1.9f
+                center = Offset.Zero,
+                radius = bloomRadius
             )
 
             onDrawBehind {
+                val wrapped = ((animatedFraction.value % 1f) + 1f) % 1f
+                val markerPos = pathMeasure.getPosition(pathLength * wrapped)
                 val pulseProgress = pulseProvider()
-                drawCircle(brush = softBloomBrush, radius = haloRadius * 1.9f, center = markerPos)
+
+                translate(left = markerPos.x, top = markerPos.y) {
+                    drawCircle(brush = softBloomBrush, radius = bloomRadius, center = Offset.Zero)
+                }
 
                 if (pulseProgress < 0.72f) {
                     val prog = pulseProgress / 0.72f

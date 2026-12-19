@@ -841,7 +841,7 @@ internal fun buildAndroidPerimeterPath(
     }
 }
 
-private fun populateWidgetPerimeterPath(
+internal fun populateWidgetPerimeterPath(
     path: Path,
     width: Float,
     height: Float,
@@ -1267,7 +1267,7 @@ private fun cycleRingSweepBrush(size: Size, cycleColors: IntArray): ShaderBrush 
 }
 
 @Composable
-private fun rememberPauseAnimations(isObscured: Boolean): Boolean {
+internal fun rememberPauseAnimations(isObscured: Boolean): Boolean {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val powerManager = remember(context) {

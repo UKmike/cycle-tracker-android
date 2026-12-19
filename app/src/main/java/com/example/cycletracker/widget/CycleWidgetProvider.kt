@@ -28,6 +28,8 @@ import com.example.cycletracker.domain.CycleCalculator
 import com.example.cycletracker.domain.CycleModel
 import com.example.cycletracker.domain.DayClassification
 import com.example.cycletracker.domain.FertilityStatus
+import com.example.cycletracker.domain.PregnancyCalculator
+import com.example.cycletracker.domain.PregnancyProgress
 import com.example.cycletracker.notifications.CycleReminderScheduler
 import com.example.cycletracker.ui.CyclePalette
 import com.example.cycletracker.ui.buildAndroidPerimeterPath
@@ -371,7 +373,14 @@ class CycleWidgetProvider : AppWidgetProvider() {
             needsMidday: Boolean,
             renderSlot: Long
         ): WidgetBatchData {
-            val cycleColors = CyclePalette.computeCycleDayArgbColors(starts, model, settings.periodLength)
+            val pregnancyProgress = settings.pregnancy?.let {
+                PregnancyCalculator.computeProgress(it, LocalDate.now())
+            }
+            val cycleColors = if (pregnancyProgress != null) {
+                IntArray(0)
+            } else {
+                CyclePalette.computeCycleDayArgbColors(starts, model, settings.periodLength)
+            }
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -385,8 +394,16 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val todayStyle = styleForDay(info)
-            val style = if (transition != null) {
+            val todayStyle = if (pregnancyProgress != null) {
+                WidgetStyle(
+                    textColor = CyclePalette.ARGB_PREGNANCY_PEACH,
+                    footerColor = CyclePalette.ARGB_PREGNANCY_LAVENDER,
+                    statusLabel = "Pregnancy"
+                )
+            } else {
+                styleForDay(info)
+            }
+            val style = if (pregnancyProgress == null && transition != null) {
                 val partnerStyle = styleForDay(transition.partnerInfo)
                 todayStyle.copy(
                     textColor = CyclePalette.blendArgb(todayStyle.textColor, partnerStyle.textColor, 0.5f),
@@ -400,11 +417,12 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 repo = repo,
                 renderSlot = renderSlot,
                 needsMiddayRefreshToday = needsMidday,
-                midStageTransition = transition,
+                midStageTransition = if (pregnancyProgress != null) null else transition,
                 model = model,
                 info = info,
                 cycleColors = cycleColors,
                 style = style,
+                pregnancyProgress = pregnancyProgress,
                 launchPendingIntent = pendingIntent
             )
         }
@@ -441,7 +459,17 @@ class CycleWidgetProvider : AppWidgetProvider() {
             val subtitleText: String
             val footerText: String
 
-            if (!model.hasData || info.daysToNextPeriod == null || info.nextPeriodDate == null) {
+            val pregnancy = batch.pregnancyProgress
+            if (pregnancy != null) {
+                badgeText = "Trimester ${pregnancy.trimester} • ${pregnancy.stage.sizeName}"
+                numberText = pregnancy.displayWeek.toString()
+                unitText = if (pregnancy.displayWeek == 1) "week" else "weeks"
+                compactUnitText = if (pregnancy.displayWeek == 1) "Week" else "Weeks"
+                subtitleText = "Due ${pregnancy.info.estimatedDueDate.format(CyclePalette.SHORT_DATE_FMT)}"
+                footerText = "${pregnancy.info.dueDateRangeStart.format(CyclePalette.SHORT_DATE_FMT)} – ${
+                    pregnancy.info.dueDateRangeEnd.format(CyclePalette.SHORT_DATE_FMT)
+                }"
+            } else if (!model.hasData || info.daysToNextPeriod == null || info.nextPeriodDate == null) {
                 badgeText = style.statusLabel
                 numberText = "--"
                 unitText = "days"
@@ -992,6 +1020,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
             val info: DayClassification,
             val cycleColors: IntArray,
             val style: WidgetStyle,
+            val pregnancyProgress: PregnancyProgress?,
             val launchPendingIntent: PendingIntent
         )
     }

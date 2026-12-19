@@ -33,7 +33,7 @@ object CycleReminderScheduler {
     ) {
         val repo = CycleRepository(context)
         val settings = settingsOverride ?: repo.getSettings()
-        if (!settings.periodReminderEnabled && !settings.fertileReminderEnabled) {
+        if (settings.pregnancy != null || (!settings.periodReminderEnabled && !settings.fertileReminderEnabled)) {
             cancelAlarm(context, ACTION_PERIOD_REMINDER, REQ_PERIOD_REMINDER)
             cancelAlarm(context, ACTION_FERTILE_REMINDER, REQ_FERTILE_REMINDER)
             return

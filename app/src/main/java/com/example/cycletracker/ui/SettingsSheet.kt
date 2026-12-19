@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cycletracker.data.CycleSettings
 import com.example.cycletracker.domain.CycleCalculator
+import com.example.cycletracker.domain.PregnancyVisualStyle
 
 private val SettingsSectionShape = RoundedCornerShape(20.dp)
 
@@ -54,6 +55,8 @@ internal fun SettingsSheet(
     onSetAppLockEnabled: (Boolean) -> Unit,
     onExportClick: () -> Unit,
     onImportClick: () -> Unit,
+    onSetPregnancyVisualStyle: (PregnancyVisualStyle) -> Unit = {},
+    onEndPregnancy: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -89,6 +92,68 @@ internal fun SettingsSheet(
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
+
+            settings.pregnancy?.let { pregnancy ->
+                SettingsSectionCard {
+                    Text(
+                        text = "Pregnancy Mode",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Estimated due date: ${
+                            pregnancy.estimatedDueDate.format(CyclePalette.HISTORY_DATE_FMT)
+                        } (${pregnancy.dueDateRangeStart.format(CyclePalette.SHORT_DATE_FMT)} – ${
+                            pregnancy.dueDateRangeEnd.format(CyclePalette.SHORT_DATE_FMT)
+                        })",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Last expected period: ${
+                            pregnancy.lastExpectedPeriodDate.format(CyclePalette.SHORT_DATE_FMT)
+                        }  •  Last ovulation: ${
+                            pregnancy.lastOvulationDate.format(CyclePalette.SHORT_DATE_FMT)
+                        }",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Stage artwork:",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FilterChip(
+                            selected = settings.pregnancyVisualStyle == PregnancyVisualStyle.FRUIT,
+                            onClick = { onSetPregnancyVisualStyle(PregnancyVisualStyle.FRUIT) },
+                            shape = CircleShape,
+                            label = { Text("Fruit", fontSize = 12.sp) }
+                        )
+                        FilterChip(
+                            selected = settings.pregnancyVisualStyle == PregnancyVisualStyle.FETUS,
+                            onClick = { onSetPregnancyVisualStyle(PregnancyVisualStyle.FETUS) },
+                            shape = CircleShape,
+                            label = { Text("Baby", fontSize = 12.sp) }
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onEndPregnancy,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "End Pregnancy Mode",
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
 
             // 1. Typical Period Length
             SettingsSectionCard {

@@ -1,8 +1,9 @@
 package com.example.cycletracker.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +64,8 @@ import com.example.cycletracker.domain.CycleModel
 import com.example.cycletracker.domain.DayClassification
 import com.example.cycletracker.domain.FertilityStatus
 import com.example.cycletracker.domain.PeriodStatus
+import com.example.cycletracker.domain.PregnancyCalculator
+import com.example.cycletracker.domain.PregnancyInfo
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -107,6 +112,12 @@ private val CouldBeCellBrush = Brush.verticalGradient(
 private val NotFertileCellBrush = Brush.verticalGradient(
     colors = listOf(CyclePalette.CalendarNotFertileGlow, CyclePalette.CalendarNotFertile)
 )
+private val PregnancyCellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarPregnancyGlow, CyclePalette.CalendarPregnancy)
+)
+private val DueDateCellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarDueDateGlow, CyclePalette.CalendarDueDate)
+)
 private val CellRimBrush = Brush.verticalGradient(
     colors = listOf(
         Color.White.copy(alpha = 0.36f),
@@ -139,10 +150,12 @@ internal fun CalendarCard(
     periodStarts: List<LocalDate>,
     model: CycleModel,
     periodLength: Int,
+    pregnancy: PregnancyInfo? = null,
     scrollToDateRequest: LocalDate?,
     onScrollRequestConsumed: () -> Unit,
     onToday: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
+    onLongPressDate: (LocalDate) -> Unit = {},
     isCompactLandscape: Boolean = false
 ) {
     val currentMonth = remember(today) { YearMonth.from(today) }
@@ -307,8 +320,10 @@ internal fun CalendarCard(
                         periodStarts = periodStarts,
                         model = model,
                         periodLength = periodLength,
+                        pregnancy = pregnancy,
                         isDark = isDark,
                         onSelectDate = onSelectDate,
+                        onLongPressDate = onLongPressDate,
                         isCompactLandscape = isCompactLandscape
                     )
                     Spacer(Modifier.height(if (isCompactLandscape) 4.dp else 8.dp))
@@ -331,6 +346,7 @@ internal fun CalendarCard(
                     today = today,
                     selectedInfo = selectedInfo,
                     model = model,
+                    pregnancy = pregnancy,
                     centered = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -345,6 +361,7 @@ internal fun SelectedDayStatusBlock(
     today: LocalDate,
     selectedInfo: DayClassification,
     model: CycleModel,
+    pregnancy: PregnancyInfo? = null,
     centered: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -363,7 +380,8 @@ internal fun SelectedDayStatusBlock(
                 selectedDate = selectedDate,
                 today = today,
                 selectedInfo = selectedInfo,
-                model = model
+                model = model,
+                pregnancy = pregnancy
             ),
             fontSize = if (centered) 12.sp else 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -376,19 +394,38 @@ internal fun formatSelectedDayStatus(
     selectedDate: LocalDate,
     today: LocalDate,
     selectedInfo: DayClassification,
-    model: CycleModel
-): String = when {
-    !model.hasData -> "Tap 'Log Period' to begin"
-    selectedDate == today && selectedInfo.daysLate > 0 -> {
-        val unit = if (selectedInfo.daysLate == 1) "day" else "days"
-        "Period ${selectedInfo.daysLate} $unit late • Day ${model.averageCycleLength + selectedInfo.daysLate}"
+    model: CycleModel,
+    pregnancy: PregnancyInfo? = null
+): String {
+    if (pregnancy != null &&
+        !selectedDate.isBefore(pregnancy.effectiveLmpDate) &&
+        !selectedDate.isAfter(pregnancy.dueDateRangeEnd)
+    ) {
+        val progress = PregnancyCalculator.computeProgress(pregnancy, selectedDate)
+        return when (selectedDate) {
+            pregnancy.estimatedDueDate ->
+                "Estimated Due Date • Week ${progress.displayWeek} • ${progress.stage.sizeName}"
+            pregnancy.lastOvulationDate ->
+                "Last Ovulation • Week ${progress.displayWeek} • ${progress.stage.sizeName}"
+            pregnancy.lastExpectedPeriodDate ->
+                "Last Expected Period • Week ${progress.displayWeek} • ${progress.stage.sizeName}"
+            else ->
+                "Week ${progress.displayWeek} (${progress.weeks}w ${progress.extraDays}d) • Size of ${progress.stage.articlePrefix} ${progress.stage.sizeName}"
+        }
     }
-    selectedInfo.periodStatus == PeriodStatus.LOGGED_START -> "Period Start • Day ${selectedInfo.cycleDay}"
-    selectedInfo.periodStatus == PeriodStatus.LOGGED -> "Period • Day ${selectedInfo.cycleDay}"
-    selectedInfo.isPredictedPeriod -> "Likely Period • Day ${selectedInfo.cycleDay}"
-    selectedInfo.fertility == FertilityStatus.FERTILE -> "Fertile • Day ${selectedInfo.cycleDay}"
-    selectedInfo.fertility == FertilityStatus.COULD_BE_FERTILE -> "Could Be Fertile • Day ${selectedInfo.cycleDay}"
-    else -> "Not Fertile • Day ${selectedInfo.cycleDay}"
+    return when {
+        !model.hasData -> "Tap 'Log Period' or long-press a date for Pregnancy Mode"
+        selectedDate == today && selectedInfo.daysLate > 0 -> {
+            val unit = if (selectedInfo.daysLate == 1) "day" else "days"
+            "Period ${selectedInfo.daysLate} $unit late • Day ${model.averageCycleLength + selectedInfo.daysLate}"
+        }
+        selectedInfo.periodStatus == PeriodStatus.LOGGED_START -> "Period Start • Day ${selectedInfo.cycleDay}"
+        selectedInfo.periodStatus == PeriodStatus.LOGGED -> "Period • Day ${selectedInfo.cycleDay}"
+        selectedInfo.isPredictedPeriod -> "Likely Period • Day ${selectedInfo.cycleDay}"
+        selectedInfo.fertility == FertilityStatus.FERTILE -> "Fertile • Day ${selectedInfo.cycleDay}"
+        selectedInfo.fertility == FertilityStatus.COULD_BE_FERTILE -> "Could Be Fertile • Day ${selectedInfo.cycleDay}"
+        else -> "Not Fertile • Day ${selectedInfo.cycleDay}"
+    }
 }
 
 @Composable
@@ -399,8 +436,10 @@ private fun MonthSection(
     periodStarts: List<LocalDate>,
     model: CycleModel,
     periodLength: Int,
+    pregnancy: PregnancyInfo?,
     isDark: Boolean,
     onSelectDate: (LocalDate) -> Unit,
+    onLongPressDate: (LocalDate) -> Unit,
     isCompactLandscape: Boolean = false
 ) {
     val firstOfMonth = month.atDay(1)
@@ -420,6 +459,7 @@ private fun MonthSection(
         periodStarts,
         model,
         periodLength,
+        pregnancy,
         isDark,
         neutralCellBg,
         onSurfaceColor
@@ -436,11 +476,28 @@ private fun MonthSection(
             val prevInfo = classifications[idx]
             val nextInfo = classifications[idx + 2]
 
+            val isDueDate = pregnancy != null && info.date == pregnancy.estimatedDueDate
+            val isInPregnancySpan = pregnancy != null &&
+                !info.date.isBefore(pregnancy.lastOvulationDate) &&
+                !info.date.isAfter(pregnancy.dueDateRangeEnd)
+
             val bgColor: Color
             val defaultBrush: Brush?
             val accentColor: Color
             val textColor: Color
             when {
+                isDueDate -> {
+                    bgColor = CyclePalette.CalendarDueDate
+                    defaultBrush = DueDateCellBrush
+                    accentColor = CyclePalette.YellowDeep
+                    textColor = CyclePalette.CalendarDueDateText
+                }
+                isInPregnancySpan -> {
+                    bgColor = CyclePalette.CalendarPregnancy
+                    defaultBrush = PregnancyCellBrush
+                    accentColor = CyclePalette.PregnancyLightAccent
+                    textColor = CyclePalette.CalendarPregnancyText
+                }
                 !model.hasData -> {
                     bgColor = neutralCellBg
                     defaultBrush = null
@@ -481,7 +538,9 @@ private fun MonthSection(
 
             // Hue-shifted smooth transitions only on boundary cells (~25% of cells), reusing
             // pre-built vertical-gradient brushes elsewhere for zero per-recomposition allocations.
-            val bgBrush: Brush? = if (!model.hasData) {
+            val bgBrush: Brush? = if (isDueDate || isInPregnancySpan) {
+                defaultBrush
+            } else if (!model.hasData) {
                 null
             } else {
                 val curIsPeriod = info.isAnyPeriod
@@ -506,10 +565,14 @@ private fun MonthSection(
                 }
             }
 
-            val dropletMode = when (info.periodStatus) {
-                PeriodStatus.LOGGED_START -> DropletMode.SOLID
-                PeriodStatus.PREDICTED_START -> DropletMode.OUTLINE
-                else -> DropletMode.NONE
+            val dropletMode = if (isDueDate || isInPregnancySpan) {
+                DropletMode.NONE
+            } else {
+                when (info.periodStatus) {
+                    PeriodStatus.LOGGED_START -> DropletMode.SOLID
+                    PeriodStatus.PREDICTED_START -> DropletMode.OUTLINE
+                    else -> DropletMode.NONE
+                }
             }
 
             DayCellVisual(
@@ -519,7 +582,7 @@ private fun MonthSection(
                 bgBrush = bgBrush,
                 accentColor = accentColor,
                 textColor = textColor,
-                isPredictedPeriod = model.hasData && info.isPredictedPeriod,
+                isPredictedPeriod = !isDueDate && !isInPregnancySpan && model.hasData && info.isPredictedPeriod,
                 dropletMode = dropletMode
             )
         }
@@ -558,6 +621,7 @@ private fun MonthSection(
                                 isCompactLandscape = isCompactLandscape,
                                 cellAspect = cellAspect,
                                 onSelectDate = onSelectDate,
+                                onLongPressDate = onLongPressDate,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -568,6 +632,7 @@ private fun MonthSection(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CalendarDayCell(
     visual: DayCellVisual,
@@ -576,8 +641,10 @@ private fun CalendarDayCell(
     isCompactLandscape: Boolean,
     cellAspect: Float,
     onSelectDate: (LocalDate) -> Unit,
+    onLongPressDate: (LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val shape = if (isCompactLandscape) CellShapeLandscape else CellShapePortrait
     val cornerDp = if (isCompactLandscape) 9.dp else 11.dp
     val selectionOuterColor = MaterialTheme.colorScheme.onSurface
@@ -697,7 +764,13 @@ private fun CalendarDayCell(
             .clip(shape)
             .then(bgModifier)
             .then(borderModifier)
-            .clickable { onSelectDate(visual.date) }
+            .combinedClickable(
+                onClick = { onSelectDate(visual.date) },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPressDate(visual.date)
+                }
+            )
             .padding(4.dp)
     ) {
         Text(

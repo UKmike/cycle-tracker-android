@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -92,6 +93,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.cycletracker.domain.CycleCalculator
+import com.example.cycletracker.domain.PregnancyCalculator
+import com.example.cycletracker.domain.PregnancyInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -175,6 +178,7 @@ fun CycleApp(
     var pasteJsonText by rememberSaveable { mutableStateOf("") }
     var pendingJumpDate by remember { mutableStateOf<LocalDate?>(null) }
     var pendingReminderToggle by remember { mutableStateOf(PendingReminderToggle.NONE) }
+    var pregnancyPromptDate by remember { mutableStateOf<LocalDate?>(null) }
 
     val homeSnackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -445,13 +449,18 @@ fun CycleApp(
                 state = state,
                 snackbarHostState = homeSnackbarHostState,
                 scrollToDateRequest = pendingJumpDate,
-                pauseAnimations = showSettingsSheet || showPasteImportDialog,
+                pauseAnimations = showSettingsSheet || showPasteImportDialog || pregnancyPromptDate != null,
                 onScrollRequestConsumed = { pendingJumpDate = null },
                 onLoadSample = viewModel::loadSampleHistory,
                 onOpenHistory = { showHistoryPage = true },
                 onOpenSettings = { showSettingsSheet = true },
                 onToday = viewModel::goToToday,
                 onSelectDate = viewModel::selectDate,
+                onLongPressDate = { date ->
+                    viewModel.selectDate(date)
+                    pregnancyPromptDate = date
+                },
+                onTogglePregnancyVisualStyle = viewModel::togglePregnancyVisualStyle,
                 onTogglePeriodStart = viewModel::togglePeriodStart
             )
         }
@@ -485,6 +494,12 @@ fun CycleApp(
             },
             onExportClick = ::launchExport,
             onImportClick = ::launchImport,
+            onSetPregnancyVisualStyle = viewModel::setPregnancyVisualStyle,
+            onEndPregnancy = {
+                viewModel.endPregnancy()
+                showSettingsSheet = false
+                showMessage("Pregnancy mode turned off.")
+            },
             onDismiss = { showSettingsSheet = false }
         )
     }
@@ -525,6 +540,37 @@ fun CycleApp(
             }
         )
     }
+
+    pregnancyPromptDate?.let { promptDate ->
+        val previewInfo = remember(promptDate, state.periodStarts, state.model) {
+            viewModel.previewPregnancy(promptDate)
+        }
+        val previewProgress = remember(previewInfo, state.today) {
+            PregnancyCalculator.computeProgress(previewInfo, state.today)
+        }
+        val isAlreadyPregnant = state.settings.pregnancy != null
+        PregnancyConfirmDialog(
+            markedDate = promptDate,
+            previewInfo = previewInfo,
+            previewProgress = previewProgress,
+            isAlreadyPregnant = isAlreadyPregnant,
+            onConfirm = {
+                viewModel.startPregnancy(promptDate)
+                pregnancyPromptDate = null
+                showMessage(
+                    "Pregnancy mode active • Due ${
+                        previewInfo.estimatedDueDate.format(CyclePalette.SHORT_DATE_FMT)
+                    }"
+                )
+            },
+            onEndPregnancy = {
+                viewModel.endPregnancy()
+                pregnancyPromptDate = null
+                showMessage("Pregnancy mode turned off.")
+            },
+            onDismiss = { pregnancyPromptDate = null }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -540,6 +586,8 @@ private fun HomeScreen(
     onOpenSettings: () -> Unit,
     onToday: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
+    onLongPressDate: (LocalDate) -> Unit,
+    onTogglePregnancyVisualStyle: () -> Unit,
     onTogglePeriodStart: (LocalDate) -> Unit
 ) {
     val isSelectedLogged = remember(state.periodStarts, state.selectedDate) {
@@ -705,16 +753,26 @@ private fun HomeScreen(
                         )
                     }
 
-                    HomeWidgetPreviewCard(
-                        todayInfo = state.todayClassification,
-                        midStageTransition = state.midStageTransition,
-                        hasData = state.model.hasData,
-                        periodStarts = state.periodStarts,
-                        model = state.model,
-                        periodLength = state.settings.periodLength,
-                        pauseAnimations = pauseAnimations,
-                        modifier = Modifier.zIndex(1f)
-                    )
+                    if (state.pregnancyProgress != null) {
+                        PregnancyHeroCard(
+                            progress = state.pregnancyProgress,
+                            visualStyle = state.settings.pregnancyVisualStyle,
+                            onToggleVisualStyle = onTogglePregnancyVisualStyle,
+                            pauseAnimations = pauseAnimations,
+                            modifier = Modifier.zIndex(1f)
+                        )
+                    } else {
+                        HomeWidgetPreviewCard(
+                            todayInfo = state.todayClassification,
+                            midStageTransition = state.midStageTransition,
+                            hasData = state.model.hasData,
+                            periodStarts = state.periodStarts,
+                            model = state.model,
+                            periodLength = state.settings.periodLength,
+                            pauseAnimations = pauseAnimations,
+                            modifier = Modifier.zIndex(1f)
+                        )
+                    }
 
                     Column(
                         modifier = Modifier
@@ -727,6 +785,7 @@ private fun HomeScreen(
                             today = state.today,
                             selectedInfo = selectedInfo,
                             model = state.model,
+                            pregnancy = state.settings.pregnancy,
                             centered = false,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -735,10 +794,16 @@ private fun HomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            LegendItem(CyclePalette.GreenBright, "Fertile")
-                            LegendItem(CyclePalette.YellowCouldBe, "Could be")
-                            LegendItem(CyclePalette.BlueNotFertile, "Not fertile")
-                            LegendItem(CyclePalette.RedPeriod, "Period")
+                            if (state.pregnancyProgress != null) {
+                                LegendItem(CyclePalette.PregnancyRose, "Pregnancy")
+                                LegendItem(CyclePalette.CalendarDueDate, "Due date")
+                                LegendItem(CyclePalette.RedPeriod, "Period")
+                            } else {
+                                LegendItem(CyclePalette.GreenBright, "Fertile")
+                                LegendItem(CyclePalette.YellowCouldBe, "Could be")
+                                LegendItem(CyclePalette.BlueNotFertile, "Not fertile")
+                                LegendItem(CyclePalette.RedPeriod, "Period")
+                            }
                         }
                     }
                 }
@@ -752,10 +817,12 @@ private fun HomeScreen(
                     periodStarts = state.periodStarts,
                     model = state.model,
                     periodLength = state.settings.periodLength,
+                    pregnancy = state.settings.pregnancy,
                     scrollToDateRequest = scrollToDateRequest,
                     onScrollRequestConsumed = onScrollRequestConsumed,
                     onToday = onToday,
                     onSelectDate = onSelectDate,
+                    onLongPressDate = onLongPressDate,
                     isCompactLandscape = true
                 )
             }
@@ -772,16 +839,35 @@ private fun HomeScreen(
                         .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 80.dp + navBarBottom),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HomeWidgetPreviewCard(
-                        todayInfo = state.todayClassification,
-                        midStageTransition = state.midStageTransition,
-                        hasData = state.model.hasData,
-                        periodStarts = state.periodStarts,
-                        model = state.model,
-                        periodLength = state.settings.periodLength,
-                        pauseAnimations = pauseAnimations,
-                        modifier = Modifier.zIndex(1f)
-                    )
+                    AnimatedContent(
+                        targetState = state.pregnancyProgress,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(260)) togetherWith
+                                fadeOut(animationSpec = tween(200))
+                        },
+                        label = "heroModeTransition"
+                    ) { pregnancyProgress ->
+                        if (pregnancyProgress != null) {
+                            PregnancyHeroCard(
+                                progress = pregnancyProgress,
+                                visualStyle = state.settings.pregnancyVisualStyle,
+                                onToggleVisualStyle = onTogglePregnancyVisualStyle,
+                                pauseAnimations = pauseAnimations,
+                                modifier = Modifier.zIndex(1f)
+                            )
+                        } else {
+                            HomeWidgetPreviewCard(
+                                todayInfo = state.todayClassification,
+                                midStageTransition = state.midStageTransition,
+                                hasData = state.model.hasData,
+                                periodStarts = state.periodStarts,
+                                model = state.model,
+                                periodLength = state.settings.periodLength,
+                                pauseAnimations = pauseAnimations,
+                                modifier = Modifier.zIndex(1f)
+                            )
+                        }
+                    }
 
                     CalendarCard(
                         modifier = Modifier.weight(1f),
@@ -790,10 +876,12 @@ private fun HomeScreen(
                         periodStarts = state.periodStarts,
                         model = state.model,
                         periodLength = state.settings.periodLength,
+                        pregnancy = state.settings.pregnancy,
                         scrollToDateRequest = scrollToDateRequest,
                         onScrollRequestConsumed = onScrollRequestConsumed,
                         onToday = onToday,
-                        onSelectDate = onSelectDate
+                        onSelectDate = onSelectDate,
+                        onLongPressDate = onLongPressDate
                     )
                 }
 
@@ -805,19 +893,36 @@ private fun HomeScreen(
                         .padding(start = 28.dp, end = 168.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        LegendItem(CyclePalette.GreenBright, "Fertile", Modifier.weight(1f))
-                        LegendItem(CyclePalette.YellowCouldBe, "Could be", Modifier.weight(1f))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        LegendItem(CyclePalette.BlueNotFertile, "Not fertile", Modifier.weight(1f))
-                        LegendItem(CyclePalette.RedPeriod, "Period", Modifier.weight(1f))
+                    if (state.pregnancyProgress != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LegendItem(CyclePalette.PregnancyRose, "Pregnancy", Modifier.weight(1f))
+                            LegendItem(CyclePalette.CalendarDueDate, "Due date", Modifier.weight(1f))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LegendItem(CyclePalette.RedPeriod, "Period", Modifier.weight(1f))
+                            Spacer(Modifier.weight(1f))
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LegendItem(CyclePalette.GreenBright, "Fertile", Modifier.weight(1f))
+                            LegendItem(CyclePalette.YellowCouldBe, "Could be", Modifier.weight(1f))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LegendItem(CyclePalette.BlueNotFertile, "Not fertile", Modifier.weight(1f))
+                            LegendItem(CyclePalette.RedPeriod, "Period", Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -877,6 +982,107 @@ private fun LegendItem(color: Color, label: String, modifier: Modifier = Modifie
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun PregnancyConfirmDialog(
+    markedDate: LocalDate,
+    previewInfo: PregnancyInfo,
+    previewProgress: com.example.cycletracker.domain.PregnancyProgress,
+    isAlreadyPregnant: Boolean,
+    onConfirm: () -> Unit,
+    onEndPregnancy: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (isAlreadyPregnant) "Update Pregnancy Mode" else "Pregnancy Mode",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Based on ${markedDate.format(CyclePalette.HISTORY_DATE_FMT)} and your cycle history:",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(2.dp))
+                PregnancyDetailRow(
+                    label = "Last Expected Period",
+                    value = previewInfo.lastExpectedPeriodDate.format(CyclePalette.HISTORY_DATE_FMT)
+                )
+                PregnancyDetailRow(
+                    label = "Last Ovulation Date",
+                    value = previewInfo.lastOvulationDate.format(CyclePalette.HISTORY_DATE_FMT)
+                )
+                PregnancyDetailRow(
+                    label = "Current Progress",
+                    value = "Week ${previewProgress.displayWeek} (${previewProgress.weeks}w ${previewProgress.extraDays}d)"
+                )
+                PregnancyDetailRow(
+                    label = "Baby Size",
+                    value = "${previewProgress.stage.sizeName} (${previewProgress.stage.sizeMetric})"
+                )
+                PregnancyDetailRow(
+                    label = "Estimated Due Date",
+                    value = previewInfo.estimatedDueDate.format(CyclePalette.HISTORY_DATE_FMT)
+                )
+                PregnancyDetailRow(
+                    label = "Due Date Range",
+                    value = "${previewInfo.dueDateRangeStart.format(CyclePalette.SHORT_DATE_FMT)} – ${
+                        previewInfo.dueDateRangeEnd.format(CyclePalette.SHORT_DATE_FMT)
+                    }"
+                )
+                if (isAlreadyPregnant) {
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(
+                        onClick = onEndPregnancy,
+                        modifier = Modifier.align(Alignment.Start)
+                    ) {
+                        Text(
+                            text = "End Pregnancy Mode",
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(if (isAlreadyPregnant) "Update" else "I'm Pregnant")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun PregnancyDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

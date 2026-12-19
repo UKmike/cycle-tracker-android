@@ -1,6 +1,7 @@
 package com.example.cycletracker.data
 
 import com.example.cycletracker.domain.CycleCalculator
+import com.example.cycletracker.domain.PregnancyCalculator
 import com.example.cycletracker.ui.CyclePalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +28,25 @@ class CycleBackupCodecTest {
 
         assertEquals(starts.sorted(), decoded.periodStarts)
         assertEquals(6, decoded.periodLength)
+        assertNull(decoded.pregnancy)
+    }
+
+    @Test
+    fun roundTripsPregnancyInfoInBackup() {
+        val starts = listOf(LocalDate.of(2026, 10, 1))
+        val pregnancy = PregnancyCalculator.estimateFromMarkedDate(
+            markedDate = LocalDate.of(2026, 11, 2),
+            periodStarts = starts
+        )
+        val json = CycleBackupCodec.encode(
+            periodStarts = starts,
+            periodLength = 5,
+            exportedAt = LocalDate.of(2026, 11, 2),
+            pregnancy = pregnancy
+        )
+        val decoded = CycleBackupCodec.decode(json).getOrThrow()
+        assertEquals(starts, decoded.periodStarts)
+        assertEquals(pregnancy, decoded.pregnancy)
     }
 
     @Test

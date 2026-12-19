@@ -101,6 +101,25 @@ object CyclePalette {
     // Hue-shifted trend magenta accent (History spline end-cap)
     val MagentaGlow = Color(0xFFE879F9)
 
+    // Pregnancy mode warm rose-gold & twilight lavender accents
+    const val ARGB_PREGNANCY_ROSE: Int = 0xFFF472B6.toInt()
+    const val ARGB_PREGNANCY_PEACH: Int = 0xFFFDA4AF.toInt()
+    const val ARGB_PREGNANCY_LAVENDER: Int = 0xFFC084FC.toInt()
+    const val ARGB_PREGNANCY_GOLD: Int = 0xFFFBBF24.toInt()
+    const val ARGB_PREGNANCY_LIGHT_ACCENT: Int = 0xFFBE185D.toInt()
+
+    val PregnancyRose = Color(ARGB_PREGNANCY_ROSE)
+    val PregnancyPeach = Color(ARGB_PREGNANCY_PEACH)
+    val PregnancyLavender = Color(ARGB_PREGNANCY_LAVENDER)
+    val PregnancyGold = Color(ARGB_PREGNANCY_GOLD)
+    val PregnancyLightAccent = Color(ARGB_PREGNANCY_LIGHT_ACCENT)
+    val CalendarPregnancy = Color(0xFFF472B6)
+    val CalendarPregnancyGlow = Color(0xFFF9A8D4)
+    val CalendarPregnancyText = Color(0xFF500724)
+    val CalendarDueDate = Color(0xFFFBBF24)
+    val CalendarDueDateGlow = Color(0xFFFDE68A)
+    val CalendarDueDateText = Color(0xFF451A03)
+
     // Hero surfaces
     val ObsidianStart = Color(ARGB_WIDGET_BG_START)
     val ObsidianMid = Color(ARGB_WIDGET_BG_MID)

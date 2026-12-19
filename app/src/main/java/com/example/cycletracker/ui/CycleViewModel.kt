@@ -8,6 +8,10 @@ import com.example.cycletracker.data.CycleSettings
 import com.example.cycletracker.domain.CycleCalculator
 import com.example.cycletracker.domain.CycleModel
 import com.example.cycletracker.domain.DayClassification
+import com.example.cycletracker.domain.PregnancyCalculator
+import com.example.cycletracker.domain.PregnancyInfo
+import com.example.cycletracker.domain.PregnancyProgress
+import com.example.cycletracker.domain.PregnancyVisualStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +28,8 @@ data class CycleUiState(
     val todayClassification: DayClassification,
     val midStageTransition: CyclePalette.MidStageTransition?,
     val needsMiddayRefreshToday: Boolean,
-    val isAfterNoon: Boolean
+    val isAfterNoon: Boolean,
+    val pregnancyProgress: PregnancyProgress? = null
 )
 
 class CycleViewModel(application: Application) : AndroidViewModel(application) {
@@ -65,6 +70,9 @@ class CycleViewModel(application: Application) : AndroidViewModel(application) {
             tomorrowInfo = tomorrowInfo,
             hasData = model.hasData
         )
+        val pregnancyProgress = settings.pregnancy?.let { info ->
+            PregnancyCalculator.computeProgress(info, asOfDate = today)
+        }
         return CycleUiState(
             today = today,
             periodStarts = starts,
@@ -74,7 +82,8 @@ class CycleViewModel(application: Application) : AndroidViewModel(application) {
             todayClassification = todayInfo,
             midStageTransition = transition,
             needsMiddayRefreshToday = needsMidday,
-            isAfterNoon = !nowTime.isBefore(LocalTime.NOON)
+            isAfterNoon = !nowTime.isBefore(LocalTime.NOON),
+            pregnancyProgress = pregnancyProgress
         )
     }
 
@@ -178,12 +187,47 @@ class CycleViewModel(application: Application) : AndroidViewModel(application) {
         refreshWithSettings(updated)
     }
 
+    fun previewPregnancy(markedDate: LocalDate): PregnancyInfo {
+        val state = _uiState.value
+        return PregnancyCalculator.estimateFromMarkedDate(
+            markedDate = markedDate,
+            periodStarts = state.periodStarts,
+            model = state.model
+        )
+    }
+
+    fun startPregnancy(markedDate: LocalDate) {
+        val info = previewPregnancy(markedDate)
+        val updated = repository.updateSettings { it.copy(pregnancy = info) }
+        refreshWithSettings(updated)
+    }
+
+    fun endPregnancy() {
+        val updated = repository.updateSettings { it.copy(pregnancy = null) }
+        refreshWithSettings(updated)
+    }
+
+    fun setPregnancyVisualStyle(style: PregnancyVisualStyle) {
+        val updated = repository.updateSettings { it.copy(pregnancyVisualStyle = style) }
+        refreshWithSettings(updated)
+    }
+
+    fun togglePregnancyVisualStyle() {
+        val next = if (_uiState.value.settings.pregnancyVisualStyle == PregnancyVisualStyle.FRUIT) {
+            PregnancyVisualStyle.FETUS
+        } else {
+            PregnancyVisualStyle.FRUIT
+        }
+        setPregnancyVisualStyle(next)
+    }
+
     fun exportBackupJson(): String {
         val state = _uiState.value
         return CycleBackupCodec.encode(
             periodStarts = state.periodStarts,
             periodLength = state.settings.periodLength,
-            exportedAt = LocalDate.now()
+            exportedAt = LocalDate.now(),
+            pregnancy = state.settings.pregnancy
         )
     }
 

@@ -516,6 +516,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
                 cycleColors = batch.cycleColors,
                 todayInfo = info,
                 midStageTransition = batch.midStageTransition,
+                pregnancyProgress = pregnancy,
                 textContent = textContent
             )
             views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
@@ -537,6 +538,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
             cycleColors: IntArray,
             todayInfo: DayClassification,
             midStageTransition: CyclePalette.MidStageTransition?,
+            pregnancyProgress: PregnancyProgress?,
             textContent: WidgetTextContent
         ): Bitmap {
             val density = context.resources.displayMetrics.density
@@ -590,9 +592,9 @@ class CycleWidgetProvider : AppWidgetProvider() {
             }
             canvas.drawRoundRect(cardRect, cardCorner, cardCorner, fillPaint)
 
-            // Clip translucent tide silhouette & aura strictly inside the cycle perimeter ring
+            // Clip translucent tide silhouette & aura strictly inside the perimeter ring
             // so the wave never spills past the ring into the outer black border.
-            val hasRing = cycleColors.isNotEmpty()
+            val hasRing = pregnancyProgress != null || cycleColors.isNotEmpty()
             val innerInset = if (hasRing) ringInset + strokeWidth / 2f else cardInset
             val waveRect = RectF(innerInset, innerInset, w - innerInset, h - innerInset)
             val waveCorner = if (hasRing) {
@@ -641,8 +643,92 @@ class CycleWidgetProvider : AppWidgetProvider() {
             )
             canvas.drawRoundRect(borderRect, cardCorner, cardCorner, glassBorderPaint)
 
-            // 2. If cycle data exists, draw the cycle-colored perimeter outline starting at top-center
-            if (cycleColors.isNotEmpty()) {
+            // 2. Draw either the 40-week pregnancy progress perimeter ring or the cycle-colored ring
+            if (pregnancyProgress != null) {
+                val top = ringInset
+                val midX = w / 2f
+                val perimeter = buildAndroidPerimeterPath(
+                    width = w.toFloat(),
+                    height = h.toFloat(),
+                    inset = ringInset,
+                    cornerRadius = ringCorner
+                )
+
+                val pm = PathMeasure(perimeter, false)
+                val totalLength = pm.length
+                val segPath = Path()
+                val segPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    this.strokeWidth = strokeWidth
+                    strokeCap = Paint.Cap.BUTT
+                }
+
+                // 3-trimester smooth pregnancy gradient around the entire 40-week edge:
+                // completed arc at full vibrancy, upcoming weeks as a soft translucent track.
+                val progressFrac = pregnancyProgress.progressFraction.coerceIn(0.01f, 1f)
+                val totalSteps = 120
+                for (step in 0 until totalSteps) {
+                    val u = (step + 0.5f) / totalSteps
+                    val d0 = totalLength * step / totalSteps
+                    val d1 = min(totalLength, totalLength * (step + 1) / totalSteps + 0.6f)
+                    segPath.reset()
+                    pm.getSegment(d0, d1, segPath, true)
+
+                    val baseColor = when {
+                        u < 0.33f -> CyclePalette.blendArgb(
+                            CyclePalette.ARGB_PREGNANCY_PEACH,
+                            CyclePalette.ARGB_PREGNANCY_ROSE,
+                            u / 0.33f
+                        )
+                        u < 0.67f -> CyclePalette.blendArgb(
+                            CyclePalette.ARGB_PREGNANCY_ROSE,
+                            CyclePalette.ARGB_PREGNANCY_LAVENDER,
+                            (u - 0.33f) / 0.34f
+                        )
+                        else -> CyclePalette.blendArgb(
+                            CyclePalette.ARGB_PREGNANCY_LAVENDER,
+                            CyclePalette.ARGB_PREGNANCY_GOLD,
+                            (u - 0.67f) / 0.33f
+                        )
+                    }
+                    segPaint.color = if (u <= progressFrac) {
+                        baseColor
+                    } else {
+                        Color.argb(
+                            68,
+                            Color.red(baseColor),
+                            Color.green(baseColor),
+                            Color.blue(baseColor)
+                        )
+                    }
+                    canvas.drawPath(segPath, segPaint)
+                }
+
+                // Top-center tick marking Week 0 / Due Date seam
+                val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    this.strokeWidth = (if (isCompact) 1.6f else 2f) * dp
+                    strokeCap = Paint.Cap.ROUND
+                    color = Color.WHITE
+                }
+                canvas.drawLine(
+                    midX, top - strokeWidth * 0.6f,
+                    midX, top + strokeWidth * 0.6f,
+                    tickPaint
+                )
+
+                // Current pregnancy progress marker dot (luminous peach halo + deep rose core)
+                val markerDist = totalLength * progressFrac
+                val pos = FloatArray(2)
+                pm.getPosTan(markerDist, pos, null)
+                val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                }
+                markerPaint.color = CyclePalette.ARGB_PREGNANCY_PEACH
+                canvas.drawCircle(pos[0], pos[1], haloR, markerPaint)
+                markerPaint.color = CyclePalette.ARGB_PREGNANCY_LIGHT_ACCENT
+                canvas.drawCircle(pos[0], pos[1], dotR, markerPaint)
+            } else if (cycleColors.isNotEmpty()) {
                 val top = ringInset
                 val midX = w / 2f
                 val perimeter = buildAndroidPerimeterPath(

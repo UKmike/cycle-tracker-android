@@ -114,8 +114,8 @@ object CyclePalette {
     const val ARGB_TRIMESTER_2_DARK: Int = 0xFF7E22CE.toInt()
     const val ARGB_TRIMESTER_3: Int = 0xFF2DD4BF.toInt()
     const val ARGB_TRIMESTER_3_DARK: Int = 0xFF0F766E.toInt()
-    const val ARGB_DUE_RANGE: Int = 0xFFFBBF24.toInt()
-    const val ARGB_DUE_RANGE_DARK: Int = 0xFFB45309.toInt()
+    const val ARGB_DUE_RANGE: Int = 0xFF6366F1.toInt()
+    const val ARGB_DUE_RANGE_DARK: Int = 0xFF3730A3.toInt()
 
     val PregnancyRose = Color(ARGB_PREGNANCY_ROSE)
     val PregnancyPeach = Color(ARGB_PREGNANCY_PEACH)
@@ -144,33 +144,64 @@ object CyclePalette {
     val CalendarTrimester3Glow = Color(0xFF99F6E4)
     val CalendarTrimester3Text = Color(0xFF042F2E)
 
-    val CalendarDueRange = Color(0xFFFBBF24)
-    val CalendarDueRangeGlow = Color(0xFFFDE68A)
-    val CalendarDueRangeText = Color(0xFF451A03)
+    val CalendarDueRange = Color(0xFF6366F1)
+    val CalendarDueRangeGlow = Color(0xFF818CF8)
+    val CalendarDueRangeText = Color(0xFFFFFFFF)
 
-    val CalendarDueDate = Color(0xFFF59E0B)
-    val CalendarDueDateGlow = Color(0xFFFDE047)
-    val CalendarDueDateText = Color(0xFF451A03)
+    val CalendarDueDate = Color(0xFF4F46E5)
+    val CalendarDueDateGlow = Color(0xFFA5B4FC)
+    val CalendarDueDateText = Color(0xFFFFFFFF)
+
+    private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
+        val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
 
     /**
      * Returns the ARGB color for a normalized pregnancy perimeter position [u] in [0f..1f]:
-     * - 0.00..0.325 (Weeks 0–13): Trimester 1 (coral-rose)
-     * - 0.325..0.675 (Weeks 14–27): Trimester 2 (orchid-lavender)
+     * - 0.00..0.325 (Weeks 0–13): Trimester 1 (coral-rose), smoothly blurred into Trimester 2
+     * - 0.325..0.675 (Weeks 14–27): Trimester 2 (orchid-lavender), smoothly blurred into Trimester 3
      * - 0.675..0.950 (Weeks 28–38): Trimester 3 (luminous teal)
-     * - 0.950..1.000 (Weeks 38–40): Expected Due Date Range (warm amber-gold)
+     * - 0.950..1.000 (Weeks 38–40): Expected Due Date Range (royal indigo — distinct from all cycle colors)
      */
-    fun pregnancyRingColorArgb(u: Float): Int = when {
-        u < 0.325f -> ARGB_TRIMESTER_1
-        u < 0.675f -> ARGB_TRIMESTER_2
-        u < 0.950f -> ARGB_TRIMESTER_3
-        else -> ARGB_DUE_RANGE
+    fun pregnancyRingColorArgb(u: Float): Int {
+        val halfBlend = 0.06f
+        return when {
+            u >= 0.950f -> ARGB_DUE_RANGE
+            u < 0.325f - halfBlend -> ARGB_TRIMESTER_1
+            u <= 0.325f + halfBlend -> blendArgb(
+                ARGB_TRIMESTER_1,
+                ARGB_TRIMESTER_2,
+                smoothStep(0.325f - halfBlend, 0.325f + halfBlend, u)
+            )
+            u < 0.675f - halfBlend -> ARGB_TRIMESTER_2
+            u <= 0.675f + halfBlend -> blendArgb(
+                ARGB_TRIMESTER_2,
+                ARGB_TRIMESTER_3,
+                smoothStep(0.675f - halfBlend, 0.675f + halfBlend, u)
+            )
+            else -> ARGB_TRIMESTER_3
+        }
     }
 
-    fun pregnancyRingCoreColorArgb(u: Float): Int = when {
-        u < 0.325f -> ARGB_TRIMESTER_1_DARK
-        u < 0.675f -> ARGB_TRIMESTER_2_DARK
-        u < 0.950f -> ARGB_TRIMESTER_3_DARK
-        else -> ARGB_DUE_RANGE_DARK
+    fun pregnancyRingCoreColorArgb(u: Float): Int {
+        val halfBlend = 0.06f
+        return when {
+            u >= 0.950f -> ARGB_DUE_RANGE_DARK
+            u < 0.325f - halfBlend -> ARGB_TRIMESTER_1_DARK
+            u <= 0.325f + halfBlend -> blendArgb(
+                ARGB_TRIMESTER_1_DARK,
+                ARGB_TRIMESTER_2_DARK,
+                smoothStep(0.325f - halfBlend, 0.325f + halfBlend, u)
+            )
+            u < 0.675f - halfBlend -> ARGB_TRIMESTER_2_DARK
+            u <= 0.675f + halfBlend -> blendArgb(
+                ARGB_TRIMESTER_2_DARK,
+                ARGB_TRIMESTER_3_DARK,
+                smoothStep(0.675f - halfBlend, 0.675f + halfBlend, u)
+            )
+            else -> ARGB_TRIMESTER_3_DARK
+        }
     }
 
     // Hero surfaces

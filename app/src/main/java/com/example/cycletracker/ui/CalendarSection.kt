@@ -510,27 +510,27 @@ private fun MonthSection(
                     accentColor = CyclePalette.DueRangeDark
                     textColor = CyclePalette.CalendarDueRangeText
                 }
-                isInPregnancySpan && pregnancy != null -> {
-                    val dayProgress = PregnancyCalculator.computeProgress(pregnancy, info.date)
-                    when (dayProgress.trimester) {
-                        1 -> {
-                            bgColor = CyclePalette.CalendarTrimester1
-                            defaultBrush = Trimester1CellBrush
-                            accentColor = CyclePalette.Trimester1Dark
-                            textColor = CyclePalette.CalendarTrimester1Text
-                        }
-                        2 -> {
-                            bgColor = CyclePalette.CalendarTrimester2
-                            defaultBrush = Trimester2CellBrush
-                            accentColor = CyclePalette.Trimester2Dark
-                            textColor = CyclePalette.CalendarTrimester2Text
-                        }
-                        else -> {
-                            bgColor = CyclePalette.CalendarTrimester3
-                            defaultBrush = Trimester3CellBrush
-                            accentColor = CyclePalette.Trimester3Dark
-                            textColor = CyclePalette.CalendarTrimester3Text
-                        }
+                isInPregnancySpan -> {
+                    val dayProgress = PregnancyCalculator.computeProgress(pregnancy!!, info.date)
+                    val u = dayProgress.progressFraction.coerceIn(0f, 0.949f)
+                    val blended = Color(CyclePalette.pregnancyRingColorArgb(u))
+                    bgColor = blended
+                    defaultBrush = when {
+                        u < 0.265f -> Trimester1CellBrush
+                        u in 0.385f..0.615f -> Trimester2CellBrush
+                        u > 0.735f -> Trimester3CellBrush
+                        else -> Brush.verticalGradient(
+                            listOf(
+                                Color(CyclePalette.blendArgb(blended.toArgb(), Color.White.toArgb(), 0.22f)),
+                                blended
+                            )
+                        )
+                    }
+                    accentColor = Color(CyclePalette.pregnancyRingCoreColorArgb(u))
+                    textColor = when (dayProgress.trimester) {
+                        1 -> CyclePalette.CalendarTrimester1Text
+                        2 -> CyclePalette.CalendarTrimester2Text
+                        else -> CyclePalette.CalendarTrimester3Text
                     }
                 }
                 !model.hasData -> {

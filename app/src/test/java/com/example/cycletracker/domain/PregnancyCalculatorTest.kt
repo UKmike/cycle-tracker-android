@@ -124,5 +124,36 @@ class PregnancyCalculatorTest {
         assertEquals("Week 14", w14d2.halfWeekMilestone.weekLabel)
         assertEquals("Week 14.5", w14d5.halfWeekMilestone.weekLabel)
         assertTrue(w14d5.halfWeekMilestone.fetusRelativeScale > w14d2.halfWeekMilestone.fetusRelativeScale)
+
+        // Verify every half-week fruitName matches its FruitArt drawable enum 1:1
+        val expectedArtNames = mapOf(
+            FruitArt.POPPY_SEED to "Poppy Seed",
+            FruitArt.SESAME_SEED to "Sesame Seed",
+            FruitArt.LENTIL to "Lentil",
+            FruitArt.BLUEBERRY to "Blueberry",
+            FruitArt.RASPBERRY to "Raspberry",
+            FruitArt.GRAPE to "Grape",
+            FruitArt.CHERRY to "Cherry",
+            FruitArt.STRAWBERRY to "Strawberry",
+            FruitArt.FIG to "Fig",
+            FruitArt.LIME to "Lime",
+            FruitArt.PEACH to "Peach",
+            FruitArt.APPLE to "Apple",
+            FruitArt.AVOCADO to "Avocado",
+            FruitArt.PEAR to "Pear",
+            FruitArt.BANANA to "Banana",
+            FruitArt.CORN_COB to "Corn Cob",
+            FruitArt.EGGPLANT to "Eggplant",
+            FruitArt.SQUASH to "Squash",
+            FruitArt.PINEAPPLE to "Pineapple",
+            FruitArt.WATERMELON to "Watermelon"
+        )
+        for (m in PregnancyCalculator.allHalfWeekMilestones(1.0f, 42.0f)) {
+            assertEquals(
+                "Fruit name/art mismatch at ${m.weekLabel}",
+                expectedArtNames[m.fruitArt],
+                m.fruitName
+            )
+        }
     }
 }

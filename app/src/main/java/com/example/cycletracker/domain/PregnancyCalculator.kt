@@ -32,6 +32,33 @@ enum class FruitArt {
     WATERMELON
 }
 
+enum class FetusArt {
+    STAGE_01,
+    STAGE_02,
+    STAGE_03,
+    STAGE_04,
+    STAGE_05,
+    STAGE_06,
+    STAGE_07,
+    STAGE_08,
+    STAGE_09,
+    STAGE_10,
+    STAGE_11,
+    STAGE_12,
+    STAGE_13,
+    STAGE_14,
+    STAGE_15,
+    STAGE_16,
+    STAGE_17,
+    STAGE_18,
+    STAGE_19,
+    STAGE_20,
+    STAGE_21,
+    STAGE_22,
+    STAGE_23,
+    STAGE_24
+}
+
 data class HalfWeekMilestone(
     val halfWeek: Float,
     val fruitName: String,
@@ -39,9 +66,7 @@ data class HalfWeekMilestone(
     val milestone: String,
     val fruitArt: FruitArt,
     val fruitRelativeScale: Float,
-    val fetusFromStage: BabyStage,
-    val fetusToStage: BabyStage,
-    val fetusMorphFraction: Float,
+    val fetusArt: FetusArt,
     val fetusRelativeScale: Float,
     val hasHeartbeatGlow: Boolean,
     val hasGentleKick: Boolean
@@ -375,13 +400,9 @@ object PregnancyCalculator {
         }
         val fruitScale = 0.88f + runFrac * 0.16f
 
-        // Continuous morph across all 12 fetus stages from Week 1.0 to Week 40.0
-        val entries = BabyStage.entries
-        val continuousStage = (((snapped - 1.0f) / 39.0f).coerceIn(0f, 1f)) * (entries.size - 1)
-        val fromIdx = continuousStage.toInt().coerceIn(0, entries.lastIndex)
-        val toIdx = (fromIdx + 1).coerceAtMost(entries.lastIndex)
-        val morphFrac = (continuousStage - fromIdx).coerceIn(0f, 1f)
-        val fetusScale = 0.78f + (((snapped - 1.0f) / 39.0f).coerceIn(0f, 1f)) * 0.26f
+        // Pick the single crisp 24-stage fetus illustration for this half-week (zero alpha-blend blur)
+        val fetusArt = fetusArtForHalfWeek(snapped)
+        val fetusScale = 0.82f + (((snapped - 1.0f) / 39.0f).coerceIn(0f, 1f)) * 0.22f
 
         return HalfWeekMilestone(
             halfWeek = spec.halfWeek,
@@ -390,13 +411,38 @@ object PregnancyCalculator {
             milestone = spec.milestone,
             fruitArt = spec.fruitArt,
             fruitRelativeScale = fruitScale,
-            fetusFromStage = entries[fromIdx],
-            fetusToStage = entries[toIdx],
-            fetusMorphFraction = morphFrac,
+            fetusArt = fetusArt,
             fetusRelativeScale = fetusScale,
             hasHeartbeatGlow = spec.halfWeek >= 5.5f,
             hasGentleKick = spec.halfWeek >= 16.0f
         )
+    }
+
+    fun fetusArtForHalfWeek(halfWeek: Float): FetusArt = when {
+        halfWeek < 3.5f -> FetusArt.STAGE_01
+        halfWeek < 5.0f -> FetusArt.STAGE_02
+        halfWeek < 6.0f -> FetusArt.STAGE_03
+        halfWeek < 7.0f -> FetusArt.STAGE_04
+        halfWeek < 8.0f -> FetusArt.STAGE_05
+        halfWeek < 9.0f -> FetusArt.STAGE_06
+        halfWeek < 10.5f -> FetusArt.STAGE_07
+        halfWeek < 12.0f -> FetusArt.STAGE_08
+        halfWeek < 13.5f -> FetusArt.STAGE_09
+        halfWeek < 15.0f -> FetusArt.STAGE_10
+        halfWeek < 16.5f -> FetusArt.STAGE_11
+        halfWeek < 18.0f -> FetusArt.STAGE_12
+        halfWeek < 20.0f -> FetusArt.STAGE_13
+        halfWeek < 22.0f -> FetusArt.STAGE_14
+        halfWeek < 24.0f -> FetusArt.STAGE_15
+        halfWeek < 26.0f -> FetusArt.STAGE_16
+        halfWeek < 28.0f -> FetusArt.STAGE_17
+        halfWeek < 30.0f -> FetusArt.STAGE_18
+        halfWeek < 32.0f -> FetusArt.STAGE_19
+        halfWeek < 34.0f -> FetusArt.STAGE_20
+        halfWeek < 36.0f -> FetusArt.STAGE_21
+        halfWeek < 38.0f -> FetusArt.STAGE_22
+        halfWeek < 40.0f -> FetusArt.STAGE_23
+        else -> FetusArt.STAGE_24
     }
 
     fun allHalfWeekMilestones(fromHalfWeek: Float = 4.0f, toHalfWeek: Float = 40.5f): List<HalfWeekMilestone> {

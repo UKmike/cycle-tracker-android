@@ -464,7 +464,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
 
             val pregnancy = batch.pregnancyProgress
             if (pregnancy != null) {
-                badgeText = "Trimester ${pregnancy.trimester} • ${pregnancy.stage.sizeName}"
+                badgeText = "Trimester ${pregnancy.trimester} • ${pregnancy.halfWeekMilestone.fruitName}"
                 numberText = pregnancy.displayWeek.toString()
                 unitText = if (pregnancy.displayWeek == 1) "week" else "weeks"
                 compactUnitText = if (pregnancy.displayWeek == 1) "Week" else "Weeks"

@@ -1088,11 +1088,11 @@ private fun PregnancyConfirmDialog(
                 )
                 PregnancyDetailRow(
                     label = "Current Progress",
-                    value = "Week ${previewProgress.displayWeek} (${previewProgress.weeks}w ${previewProgress.extraDays}d)"
+                    value = "${previewProgress.halfWeekMilestone.weekLabel} (${previewProgress.weeks}w ${previewProgress.extraDays}d)"
                 )
                 PregnancyDetailRow(
                     label = "Baby Size",
-                    value = "${previewProgress.stage.sizeName} (${previewProgress.stage.sizeMetric})"
+                    value = "${previewProgress.halfWeekMilestone.fruitName} (${previewProgress.halfWeekMilestone.sizeMetric})"
                 )
                 PregnancyDetailRow(
                     label = "Estimated Due Date",

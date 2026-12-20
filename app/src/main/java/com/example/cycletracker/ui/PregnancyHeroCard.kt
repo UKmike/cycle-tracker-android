@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.cycletracker.R
-import com.example.cycletracker.domain.BabyStage
+import com.example.cycletracker.domain.FetusArt
 import com.example.cycletracker.domain.FruitArt
 import com.example.cycletracker.domain.HalfWeekMilestone
 import com.example.cycletracker.domain.PregnancyCalculator
@@ -151,19 +151,31 @@ internal fun drawableForFruitArt(art: FruitArt): Int = when (art) {
 }
 
 @DrawableRes
-internal fun drawableForFetusStage(stage: BabyStage): Int = when (stage) {
-    BabyStage.POPPY_SEED -> R.drawable.fetus_stage_01
-    BabyStage.BLUEBERRY -> R.drawable.fetus_stage_02
-    BabyStage.RASPBERRY -> R.drawable.fetus_stage_03
-    BabyStage.STRAWBERRY -> R.drawable.fetus_stage_04
-    BabyStage.LIME -> R.drawable.fetus_stage_05
-    BabyStage.AVOCADO -> R.drawable.fetus_stage_06
-    BabyStage.BANANA -> R.drawable.fetus_stage_07
-    BabyStage.CORN_COB -> R.drawable.fetus_stage_08
-    BabyStage.EGGPLANT -> R.drawable.fetus_stage_09
-    BabyStage.BUTTERNUT_SQUASH -> R.drawable.fetus_stage_10
-    BabyStage.PINEAPPLE -> R.drawable.fetus_stage_11
-    BabyStage.WATERMELON -> R.drawable.fetus_stage_12
+internal fun drawableForFetusArt(art: FetusArt): Int = when (art) {
+    FetusArt.STAGE_01 -> R.drawable.fetus_stage_01
+    FetusArt.STAGE_02 -> R.drawable.fetus_mid_01
+    FetusArt.STAGE_03 -> R.drawable.fetus_stage_02
+    FetusArt.STAGE_04 -> R.drawable.fetus_mid_02
+    FetusArt.STAGE_05 -> R.drawable.fetus_stage_03
+    FetusArt.STAGE_06 -> R.drawable.fetus_mid_03
+    FetusArt.STAGE_07 -> R.drawable.fetus_stage_04
+    FetusArt.STAGE_08 -> R.drawable.fetus_mid_04
+    FetusArt.STAGE_09 -> R.drawable.fetus_stage_05
+    FetusArt.STAGE_10 -> R.drawable.fetus_mid_05
+    FetusArt.STAGE_11 -> R.drawable.fetus_stage_06
+    FetusArt.STAGE_12 -> R.drawable.fetus_mid_06
+    FetusArt.STAGE_13 -> R.drawable.fetus_stage_07
+    FetusArt.STAGE_14 -> R.drawable.fetus_mid_07
+    FetusArt.STAGE_15 -> R.drawable.fetus_stage_08
+    FetusArt.STAGE_16 -> R.drawable.fetus_mid_08
+    FetusArt.STAGE_17 -> R.drawable.fetus_stage_09
+    FetusArt.STAGE_18 -> R.drawable.fetus_mid_09
+    FetusArt.STAGE_19 -> R.drawable.fetus_stage_10
+    FetusArt.STAGE_20 -> R.drawable.fetus_mid_10
+    FetusArt.STAGE_21 -> R.drawable.fetus_stage_11
+    FetusArt.STAGE_22 -> R.drawable.fetus_mid_11
+    FetusArt.STAGE_23 -> R.drawable.fetus_stage_12
+    FetusArt.STAGE_24 -> R.drawable.fetus_mid_12
 }
 
 @Composable
@@ -682,61 +694,44 @@ internal fun AnimatedHalfWeekStageVisual(
         val bounceScale = 1f + tapBounceValue * 0.14f
         val bounceLiftPx = -tapBounceValue * 14f
 
+        val targetDrawable = if (visualStyle == PregnancyVisualStyle.FRUIT) {
+            drawableForFruitArt(milestone.fruitArt)
+        } else {
+            drawableForFetusArt(milestone.fetusArt)
+        }
+        val targetScale = if (visualStyle == PregnancyVisualStyle.FRUIT) {
+            milestone.fruitRelativeScale
+        } else {
+            milestone.fetusRelativeScale
+        }
+        val contentDesc = if (visualStyle == PregnancyVisualStyle.FRUIT) {
+            "Baby is the size of ${milestone.articlePrefix} ${milestone.fruitName}"
+        } else {
+            "Fetus at ${milestone.weekLabel}"
+        }
+
         AnimatedContent(
-            targetState = visualStyle,
+            targetState = Triple(visualStyle, targetDrawable, contentDesc),
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(initialScale = 0.86f, animationSpec = tween(220))) togetherWith
-                    (fadeOut(tween(180)) + scaleOut(targetScale = 0.86f, animationSpec = tween(180)))
+                (fadeIn(tween(220)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220))) togetherWith
+                    (fadeOut(tween(180)) + scaleOut(targetScale = 0.88f, animationSpec = tween(180)))
             },
             label = "pregnancyVisualStyleSwitch"
-        ) { style ->
-            if (style == PregnancyVisualStyle.FRUIT) {
-                val totalScale = milestone.fruitRelativeScale * breathScale * bounceScale
-                Image(
-                    painter = painterResource(id = drawableForFruitArt(milestone.fruitArt)),
-                    contentDescription = "Baby is the size of ${milestone.articlePrefix} ${milestone.fruitName}",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(artSize)
-                        .graphicsLayer {
-                            translationY = floatOffsetDp.dp.toPx() + bounceLiftPx
-                            scaleX = totalScale
-                            scaleY = totalScale
-                            rotationZ = swayDegrees
-                        }
-                )
-            } else {
-                val totalScale = milestone.fetusRelativeScale * breathScale * bounceScale
-                val morph = milestone.fetusMorphFraction
-                Box(
-                    modifier = Modifier
-                        .size(artSize)
-                        .graphicsLayer {
-                            translationY = floatOffsetDp.dp.toPx() + bounceLiftPx
-                            scaleX = totalScale
-                            scaleY = totalScale
-                            rotationZ = swayDegrees
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = drawableForFetusStage(milestone.fetusFromStage)),
-                        contentDescription = "Fetus at ${milestone.weekLabel}",
-                        contentScale = ContentScale.Fit,
-                        alpha = if (milestone.fetusFromStage == milestone.fetusToStage) 1f else (1f - morph),
-                        modifier = Modifier.matchParentSize()
-                    )
-                    if (milestone.fetusFromStage != milestone.fetusToStage && morph > 0.01f) {
-                        Image(
-                            painter = painterResource(id = drawableForFetusStage(milestone.fetusToStage)),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            alpha = morph,
-                            modifier = Modifier.matchParentSize()
-                        )
+        ) { (_, drawableId, desc) ->
+            val totalScale = targetScale * breathScale * bounceScale
+            Image(
+                painter = painterResource(id = drawableId),
+                contentDescription = desc,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(artSize)
+                    .graphicsLayer {
+                        translationY = floatOffsetDp.dp.toPx() + bounceLiftPx
+                        scaleX = totalScale
+                        scaleY = totalScale
+                        rotationZ = swayDegrees
                     }
-                }
-            }
+            )
         }
     }
 }

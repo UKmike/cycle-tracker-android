@@ -9,6 +9,54 @@ enum class PregnancyVisualStyle {
     FETUS
 }
 
+enum class FruitArt {
+    POPPY_SEED,
+    SESAME_SEED,
+    LENTIL,
+    BLUEBERRY,
+    RASPBERRY,
+    GRAPE,
+    CHERRY,
+    STRAWBERRY,
+    FIG,
+    LIME,
+    PEACH,
+    APPLE,
+    AVOCADO,
+    PEAR,
+    BANANA,
+    CORN_COB,
+    EGGPLANT,
+    SQUASH,
+    PINEAPPLE,
+    WATERMELON
+}
+
+data class HalfWeekMilestone(
+    val halfWeek: Float,
+    val fruitName: String,
+    val sizeMetric: String,
+    val milestone: String,
+    val fruitArt: FruitArt,
+    val fruitRelativeScale: Float,
+    val fetusFromStage: BabyStage,
+    val fetusToStage: BabyStage,
+    val fetusMorphFraction: Float,
+    val fetusRelativeScale: Float,
+    val hasHeartbeatGlow: Boolean,
+    val hasGentleKick: Boolean
+) {
+    val articlePrefix: String
+        get() = if (fruitName.first().lowercaseChar() in listOf('a', 'e', 'i', 'o', 'u')) "an" else "a"
+
+    val weekLabel: String
+        get() {
+            val whole = halfWeek.toInt()
+            val isHalf = (halfWeek - whole) >= 0.25f
+            return if (isHalf) "Week $whole.5" else "Week $whole"
+        }
+}
+
 enum class BabyStage(
     val weekStart: Int,
     val weekEnd: Int,
@@ -54,10 +102,12 @@ data class PregnancyProgress(
     val weeks: Int,
     val extraDays: Int,
     val displayWeek: Int,
+    val halfWeek: Float,
     val trimester: Int,
     val daysUntilDue: Int,
     val progressFraction: Float,
-    val stage: BabyStage
+    val stage: BabyStage,
+    val halfWeekMilestone: HalfWeekMilestone
 )
 
 object PregnancyCalculator {
@@ -189,6 +239,8 @@ object PregnancyCalculator {
         val progressFraction = (gestationalDays.toFloat() / GESTATION_DAYS_FROM_LMP.toFloat())
             .coerceIn(0f, 1f)
         val stage = stageForWeek(displayWeek)
+        val halfWeek = (weeks + if (extraDays >= 4) 0.5f else 0f).coerceIn(1f, 42f)
+        val halfWeekMilestone = milestoneForHalfWeek(halfWeek)
 
         return PregnancyProgress(
             info = info,
@@ -197,10 +249,12 @@ object PregnancyCalculator {
             weeks = weeks,
             extraDays = extraDays,
             displayWeek = displayWeek,
+            halfWeek = halfWeek,
             trimester = trimester,
             daysUntilDue = daysUntilDue,
             progressFraction = progressFraction,
-            stage = stage
+            stage = stage,
+            halfWeekMilestone = halfWeekMilestone
         )
     }
 
@@ -208,5 +262,150 @@ object PregnancyCalculator {
         val clamped = week.coerceIn(1, 42)
         return BabyStage.entries.firstOrNull { clamped in it.weekStart..it.weekEnd }
             ?: BabyStage.WATERMELON
+    }
+
+    private data class HalfWeekSpec(
+        val halfWeek: Float,
+        val fruitName: String,
+        val sizeMetric: String,
+        val milestone: String,
+        val fruitArt: FruitArt
+    )
+
+    private val HALF_WEEK_SPECS: List<HalfWeekSpec> = listOf(
+        HalfWeekSpec(1.0f, "Poppy Seed", "<1 mm", "Journey beginning", FruitArt.POPPY_SEED),
+        HalfWeekSpec(1.5f, "Poppy Seed", "<1 mm", "Preparing for ovulation", FruitArt.POPPY_SEED),
+        HalfWeekSpec(2.0f, "Poppy Seed", "0.2 mm", "Conception & tiny spark", FruitArt.POPPY_SEED),
+        HalfWeekSpec(2.5f, "Poppy Seed", "0.4 mm", "Cells dividing rapidly", FruitArt.POPPY_SEED),
+        HalfWeekSpec(3.0f, "Poppy Seed", "0.8 mm", "Implanting snugly", FruitArt.POPPY_SEED),
+        HalfWeekSpec(3.5f, "Poppy Seed", "1.2 mm", "Tiny blastocyst settling", FruitArt.POPPY_SEED),
+        HalfWeekSpec(4.0f, "Poppy Seed", "~2 mm", "Amniotic sac forming", FruitArt.POPPY_SEED),
+        HalfWeekSpec(4.5f, "Sesame Seed", "~2.5 mm", "Neural tube starting", FruitArt.SESAME_SEED),
+        HalfWeekSpec(5.0f, "Sesame Seed", "~3.5 mm", "Tiny heart chamber forming", FruitArt.SESAME_SEED),
+        HalfWeekSpec(5.5f, "Lentil", "~4.5 mm", "First gentle heartbeats", FruitArt.LENTIL),
+        HalfWeekSpec(6.0f, "Lentil", "~6 mm", "Little heart beating steadily", FruitArt.LENTIL),
+        HalfWeekSpec(6.5f, "Blueberry", "~8 mm", "Tiny limb buds emerging", FruitArt.BLUEBERRY),
+        HalfWeekSpec(7.0f, "Blueberry", "~1.0 cm", "Brain growing rapidly", FruitArt.BLUEBERRY),
+        HalfWeekSpec(7.5f, "Raspberry", "~1.3 cm", "Tiny hands & feet shaping", FruitArt.RASPBERRY),
+        HalfWeekSpec(8.0f, "Raspberry", "~1.6 cm", "Tiny fingers forming", FruitArt.RASPBERRY),
+        HalfWeekSpec(8.5f, "Grape", "~2.0 cm", "Eyelids & nose tip forming", FruitArt.GRAPE),
+        HalfWeekSpec(9.0f, "Grape", "~2.3 cm", "All essential organs started", FruitArt.GRAPE),
+        HalfWeekSpec(9.5f, "Cherry", "~2.7 cm", "Tiny muscles beginning to move", FruitArt.CHERRY),
+        HalfWeekSpec(10.0f, "Cherry", "~3.1 cm", "Moving & stretching gently", FruitArt.CHERRY),
+        HalfWeekSpec(10.5f, "Strawberry", "~3.6 cm", "Tiny nails & hair follicles", FruitArt.STRAWBERRY),
+        HalfWeekSpec(11.0f, "Strawberry", "~4.1 cm", "Stretching & kicking softly", FruitArt.STRAWBERRY),
+        HalfWeekSpec(11.5f, "Fig", "~4.8 cm", "Vocal cords beginning to form", FruitArt.FIG),
+        HalfWeekSpec(12.0f, "Fig", "~5.4 cm", "Tiny reflexes awakening", FruitArt.FIG),
+        HalfWeekSpec(12.5f, "Lime", "~6.1 cm", "Swallowing & tiny hiccups", FruitArt.LIME),
+        HalfWeekSpec(13.0f, "Lime", "~7.4 cm", "End of first trimester", FruitArt.LIME),
+        HalfWeekSpec(13.5f, "Lime", "~8.0 cm", "Unique fingerprints forming", FruitArt.LIME),
+        HalfWeekSpec(14.0f, "Peach", "~8.7 cm", "Making tiny facial expressions", FruitArt.PEACH),
+        HalfWeekSpec(14.5f, "Peach", "~9.4 cm", "Fine soft lanugo appearing", FruitArt.PEACH),
+        HalfWeekSpec(15.0f, "Apple", "~10.1 cm", "Sensing soft light", FruitArt.APPLE),
+        HalfWeekSpec(15.5f, "Apple", "~10.8 cm", "Legs growing longer", FruitArt.APPLE),
+        HalfWeekSpec(16.0f, "Avocado", "~11.6 cm", "First subtle flutters", FruitArt.AVOCADO),
+        HalfWeekSpec(16.5f, "Avocado", "~12.3 cm", "Tiny ears shifting into place", FruitArt.AVOCADO),
+        HalfWeekSpec(17.0f, "Pear", "~13.0 cm", "Skeleton hardening gently", FruitArt.PEAR),
+        HalfWeekSpec(17.5f, "Pear", "~13.6 cm", "Practicing tiny yawns", FruitArt.PEAR),
+        HalfWeekSpec(18.0f, "Pear", "~14.2 cm", "Starting to hear soft sounds", FruitArt.PEAR),
+        HalfWeekSpec(18.5f, "Banana", "~14.8 cm", "Rolling & tumbling inside", FruitArt.BANANA),
+        HalfWeekSpec(19.0f, "Banana", "~15.3 cm", "Protective vernix forming", FruitArt.BANANA),
+        HalfWeekSpec(19.5f, "Banana", "~15.9 cm", "Senses developing fast", FruitArt.BANANA),
+        HalfWeekSpec(20.0f, "Banana", "~16.4 cm", "Halfway milestone!", FruitArt.BANANA),
+        HalfWeekSpec(20.5f, "Banana", "~25.6 cm", "Measured head-to-heel now", FruitArt.BANANA),
+        HalfWeekSpec(21.0f, "Corn Cob", "~26.7 cm", "Eyebrows & eyelashes visible", FruitArt.CORN_COB),
+        HalfWeekSpec(21.5f, "Corn Cob", "~27.3 cm", "Taste buds developing", FruitArt.CORN_COB),
+        HalfWeekSpec(22.0f, "Corn Cob", "~27.8 cm", "Responding to gentle touch", FruitArt.CORN_COB),
+        HalfWeekSpec(22.5f, "Corn Cob", "~28.4 cm", "Hearing your heartbeat & voice", FruitArt.CORN_COB),
+        HalfWeekSpec(23.0f, "Corn Cob", "~28.9 cm", "Lungs preparing to breathe", FruitArt.CORN_COB),
+        HalfWeekSpec(23.5f, "Corn Cob", "~29.5 cm", "Rapid eye movement sleep", FruitArt.CORN_COB),
+        HalfWeekSpec(24.0f, "Corn Cob", "~30.0 cm", "Viability milestone reached", FruitArt.CORN_COB),
+        HalfWeekSpec(24.5f, "Eggplant", "~32.3 cm", "Inner ear balancing", FruitArt.EGGPLANT),
+        HalfWeekSpec(25.0f, "Eggplant", "~34.6 cm", "Filling out with baby fat", FruitArt.EGGPLANT),
+        HalfWeekSpec(25.5f, "Eggplant", "~35.1 cm", "Nostrils opening to practice", FruitArt.EGGPLANT),
+        HalfWeekSpec(26.0f, "Eggplant", "~35.6 cm", "Eyes starting to open", FruitArt.EGGPLANT),
+        HalfWeekSpec(26.5f, "Eggplant", "~36.1 cm", "Recognizing familiar voices", FruitArt.EGGPLANT),
+        HalfWeekSpec(27.0f, "Eggplant", "~36.6 cm", "Regular sleep & wake cycles", FruitArt.EGGPLANT),
+        HalfWeekSpec(27.5f, "Squash", "~37.1 cm", "Blinking & dreaming softly", FruitArt.SQUASH),
+        HalfWeekSpec(28.0f, "Squash", "~37.6 cm", "Third trimester begins!", FruitArt.SQUASH),
+        HalfWeekSpec(28.5f, "Squash", "~38.1 cm", "Brain folds deepening", FruitArt.SQUASH),
+        HalfWeekSpec(29.0f, "Squash", "~38.6 cm", "Strong kicks & stretches", FruitArt.SQUASH),
+        HalfWeekSpec(29.5f, "Squash", "~39.3 cm", "Bones absorbing calcium", FruitArt.SQUASH),
+        HalfWeekSpec(30.0f, "Squash", "~39.9 cm", "Practicing rhythmic breathing", FruitArt.SQUASH),
+        HalfWeekSpec(30.5f, "Squash", "~40.5 cm", "Gaining cozy warmth", FruitArt.SQUASH),
+        HalfWeekSpec(31.0f, "Pineapple", "~41.1 cm", "All five senses active", FruitArt.PINEAPPLE),
+        HalfWeekSpec(31.5f, "Pineapple", "~41.8 cm", "Getting snugger inside", FruitArt.PINEAPPLE),
+        HalfWeekSpec(32.0f, "Pineapple", "~42.4 cm", "Tiny toenails fully formed", FruitArt.PINEAPPLE),
+        HalfWeekSpec(32.5f, "Pineapple", "~43.1 cm", "Settling head-down", FruitArt.PINEAPPLE),
+        HalfWeekSpec(33.0f, "Pineapple", "~43.7 cm", "Immune system strengthening", FruitArt.PINEAPPLE),
+        HalfWeekSpec(33.5f, "Pineapple", "~44.4 cm", "Soft peach-fuzz hair growing", FruitArt.PINEAPPLE),
+        HalfWeekSpec(34.0f, "Pineapple", "~45.0 cm", "Lungs maturing rapidly", FruitArt.PINEAPPLE),
+        HalfWeekSpec(34.5f, "Pineapple", "~45.6 cm", "Plump rosy cheeks forming", FruitArt.PINEAPPLE),
+        HalfWeekSpec(35.0f, "Pineapple", "~46.2 cm", "Kidneys fully developed", FruitArt.PINEAPPLE),
+        HalfWeekSpec(35.5f, "Pineapple", "~46.8 cm", "Cozy curls & stretches", FruitArt.PINEAPPLE),
+        HalfWeekSpec(36.0f, "Watermelon", "~47.4 cm", "Almost ready to meet you", FruitArt.WATERMELON),
+        HalfWeekSpec(36.5f, "Watermelon", "~48.0 cm", "Practicing sucking reflex", FruitArt.WATERMELON),
+        HalfWeekSpec(37.0f, "Watermelon", "~48.6 cm", "Early term milestone!", FruitArt.WATERMELON),
+        HalfWeekSpec(37.5f, "Watermelon", "~49.2 cm", "Strong grasp with tiny hands", FruitArt.WATERMELON),
+        HalfWeekSpec(38.0f, "Watermelon", "~49.8 cm", "Due date window opens!", FruitArt.WATERMELON),
+        HalfWeekSpec(38.5f, "Watermelon", "~50.2 cm", "Organs ready for birth", FruitArt.WATERMELON),
+        HalfWeekSpec(39.0f, "Watermelon", "~50.7 cm", "Full term & ready!", FruitArt.WATERMELON),
+        HalfWeekSpec(39.5f, "Watermelon", "~51.0 cm", "Waiting for the big day", FruitArt.WATERMELON),
+        HalfWeekSpec(40.0f, "Watermelon", "~51.2 cm", "Estimated due date!", FruitArt.WATERMELON),
+        HalfWeekSpec(40.5f, "Watermelon", "~51.6 cm", "Any day now!", FruitArt.WATERMELON),
+        HalfWeekSpec(41.0f, "Watermelon", "~52.0 cm", "Cozy & ready to arrive", FruitArt.WATERMELON),
+        HalfWeekSpec(41.5f, "Watermelon", "~52.2 cm", "Ready to meet you soon", FruitArt.WATERMELON),
+        HalfWeekSpec(42.0f, "Watermelon", "~52.5 cm", "Full term & ready", FruitArt.WATERMELON)
+    )
+
+    fun milestoneForHalfWeek(halfWeek: Float): HalfWeekMilestone {
+        val snapped = ((halfWeek * 2f).toInt() / 2f).coerceIn(1.0f, 42.0f)
+        val idx = ((snapped - 1.0f) * 2f).toInt().coerceIn(0, HALF_WEEK_SPECS.lastIndex)
+        val spec = HALF_WEEK_SPECS[idx]
+
+        // Compute smooth position within this fruitArt's consecutive run so each half-week grows visibly
+        var runStart = idx
+        while (runStart > 0 && HALF_WEEK_SPECS[runStart - 1].fruitArt == spec.fruitArt) runStart--
+        var runEnd = idx
+        while (runEnd < HALF_WEEK_SPECS.lastIndex && HALF_WEEK_SPECS[runEnd + 1].fruitArt == spec.fruitArt) runEnd++
+        val runFrac = if (runEnd > runStart) {
+            (idx - runStart).toFloat() / (runEnd - runStart).toFloat()
+        } else {
+            0.5f
+        }
+        val fruitScale = 0.88f + runFrac * 0.16f
+
+        // Continuous morph across all 12 fetus stages from Week 1.0 to Week 40.0
+        val entries = BabyStage.entries
+        val continuousStage = (((snapped - 1.0f) / 39.0f).coerceIn(0f, 1f)) * (entries.size - 1)
+        val fromIdx = continuousStage.toInt().coerceIn(0, entries.lastIndex)
+        val toIdx = (fromIdx + 1).coerceAtMost(entries.lastIndex)
+        val morphFrac = (continuousStage - fromIdx).coerceIn(0f, 1f)
+        val fetusScale = 0.78f + (((snapped - 1.0f) / 39.0f).coerceIn(0f, 1f)) * 0.26f
+
+        return HalfWeekMilestone(
+            halfWeek = spec.halfWeek,
+            fruitName = spec.fruitName,
+            sizeMetric = spec.sizeMetric,
+            milestone = spec.milestone,
+            fruitArt = spec.fruitArt,
+            fruitRelativeScale = fruitScale,
+            fetusFromStage = entries[fromIdx],
+            fetusToStage = entries[toIdx],
+            fetusMorphFraction = morphFrac,
+            fetusRelativeScale = fetusScale,
+            hasHeartbeatGlow = spec.halfWeek >= 5.5f,
+            hasGentleKick = spec.halfWeek >= 16.0f
+        )
+    }
+
+    fun allHalfWeekMilestones(fromHalfWeek: Float = 4.0f, toHalfWeek: Float = 40.5f): List<HalfWeekMilestone> {
+        val result = ArrayList<HalfWeekMilestone>()
+        var w = fromHalfWeek
+        while (w <= toHalfWeek + 0.01f) {
+            result.add(milestoneForHalfWeek(w))
+            w += 0.5f
+        }
+        return result
     }
 }

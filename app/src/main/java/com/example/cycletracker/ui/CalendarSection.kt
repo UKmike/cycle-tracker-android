@@ -142,6 +142,7 @@ private data class DayCellVisual(
     val accentColor: Color,
     val textColor: Color,
     val isPredictedPeriod: Boolean,
+    val isDueDate: Boolean = false,
     val dropletMode: DropletMode
 )
 
@@ -411,15 +412,16 @@ internal fun formatSelectedDayStatus(
         !selectedDate.isAfter(pregnancy.dueDateRangeEnd)
     ) {
         val progress = PregnancyCalculator.computeProgress(pregnancy, selectedDate)
+        val hw = progress.halfWeekMilestone
         return when (selectedDate) {
             pregnancy.estimatedDueDate ->
-                "Estimated Due Date • Week ${progress.displayWeek} • ${progress.stage.sizeName}"
+                "Estimated Due Date • ${hw.weekLabel} • ${hw.fruitName} (${hw.sizeMetric})"
             pregnancy.lastOvulationDate ->
-                "Last Ovulation • Week ${progress.displayWeek} • ${progress.stage.sizeName}"
+                "Last Ovulation • ${hw.weekLabel} • ${hw.fruitName}"
             pregnancy.lastExpectedPeriodDate ->
-                "Last Expected Period • Week ${progress.displayWeek} • ${progress.stage.sizeName}"
+                "Last Expected Period • ${hw.weekLabel} • ${hw.fruitName}"
             else ->
-                "Week ${progress.displayWeek} (${progress.weeks}w ${progress.extraDays}d) • Size of ${progress.stage.articlePrefix} ${progress.stage.sizeName}"
+                "${hw.weekLabel} (${progress.weeks}w ${progress.extraDays}d) • Size of ${hw.articlePrefix} ${hw.fruitName} (${hw.sizeMetric})"
         }
     }
     return when {
@@ -511,7 +513,7 @@ private fun MonthSection(
                     textColor = CyclePalette.CalendarDueRangeText
                 }
                 isInPregnancySpan -> {
-                    val dayProgress = PregnancyCalculator.computeProgress(pregnancy!!, info.date)
+                    val dayProgress = PregnancyCalculator.computeProgress(pregnancy, info.date)
                     val u = dayProgress.progressFraction.coerceIn(0f, 0.949f)
                     val blended = Color(CyclePalette.pregnancyRingColorArgb(u))
                     bgColor = blended
@@ -618,6 +620,7 @@ private fun MonthSection(
                 accentColor = accentColor,
                 textColor = textColor,
                 isPredictedPeriod = !isDueDate && !isInPregnancySpan && model.hasData && info.isPredictedPeriod,
+                isDueDate = isDueDate,
                 dropletMode = dropletMode
             )
         }
@@ -751,6 +754,34 @@ private fun CalendarDayCell(
                 }
             }
         }
+        visual.isDueDate -> {
+            // Luminous crisp white double-glow border spotlighting the exact Estimated Due Date
+            Modifier.drawWithCache {
+                val glowWidth = 4.dp.toPx()
+                val strokeWidth = 1.8.dp.toPx()
+                val glowStroke = Stroke(width = glowWidth)
+                val crispStroke = Stroke(width = strokeWidth)
+                val corner = CornerRadius(cornerDp.toPx())
+                val inset = strokeWidth / 2f
+                onDrawWithContent {
+                    drawContent()
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.35f),
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                        cornerRadius = corner,
+                        style = glowStroke
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.95f),
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                        cornerRadius = corner,
+                        style = crispStroke
+                    )
+                }
+            }
+        }
         visual.isPredictedPeriod -> {
             // Dashed crimson contour distinguishing predicted from confirmed periods
             Modifier.drawWithCache {
@@ -811,7 +842,7 @@ private fun CalendarDayCell(
         Text(
             text = visual.dayNum.toString(),
             color = visual.textColor,
-            style = if (isToday) DayTextStyleToday else DayTextStyleNormal,
+            style = if (isToday || visual.isDueDate) DayTextStyleToday else DayTextStyleNormal,
             modifier = Modifier.align(Alignment.TopStart)
         )
         if (isToday) {
@@ -823,7 +854,32 @@ private fun CalendarDayCell(
                     .align(Alignment.TopEnd)
             )
         }
-        if (visual.dropletMode != DropletMode.NONE) {
+        if (visual.isDueDate) {
+            // Crisp 4-point star sparkle marking the exact Estimated Due Date
+            val starColor = visual.textColor
+            Box(
+                modifier = Modifier
+                    .size(10.5.dp)
+                    .align(Alignment.BottomEnd)
+                    .drawWithCache {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val r = size.minDimension / 2f
+                        val inner = r * 0.30f
+                        val star = Path().apply {
+                            moveTo(cx, cy - r)
+                            quadraticTo(cx, cy - inner, cx + r, cy)
+                            quadraticTo(cx + inner, cy, cx, cy + r)
+                            quadraticTo(cx, cy + inner, cx - r, cy)
+                            quadraticTo(cx - inner, cy, cx, cy - r)
+                            close()
+                        }
+                        onDrawBehind {
+                            drawPath(path = star, color = starColor)
+                        }
+                    }
+            )
+        } else if (visual.dropletMode != DropletMode.NONE) {
             val isOutline = visual.dropletMode == DropletMode.OUTLINE
             val dropColor = visual.textColor
             Box(

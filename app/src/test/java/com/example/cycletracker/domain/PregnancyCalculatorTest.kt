@@ -103,4 +103,26 @@ class PregnancyCalculatorTest {
             assertTrue("Week $w out of stage range $stage", w in stage.weekStart..stage.weekEnd)
         }
     }
+
+    @Test
+    fun providesAnimatedMilestoneForEveryHalfWeek() {
+        val milestones = PregnancyCalculator.allHalfWeekMilestones(4.0f, 40.5f)
+        assertEquals(74, milestones.size)
+        assertEquals("Week 4", milestones.first().weekLabel)
+        assertEquals("Week 40.5", milestones.last().weekLabel)
+        assertTrue(milestones.all { it.sizeMetric.isNotBlank() && it.milestone.isNotBlank() })
+
+        // Verify half-week stepping within a single week (day 2 -> .0, day 5 -> .5)
+        val info = PregnancyCalculator.estimateFromMarkedDate(
+            markedDate = LocalDate.of(2026, 11, 1),
+            periodStarts = listOf(LocalDate.of(2026, 10, 1))
+        )
+        val w14d2 = PregnancyCalculator.computeProgress(info, info.effectiveLmpDate.plusDays(14 * 7 + 2))
+        val w14d5 = PregnancyCalculator.computeProgress(info, info.effectiveLmpDate.plusDays(14 * 7 + 5))
+        assertEquals(14.0f, w14d2.halfWeek, 0.001f)
+        assertEquals(14.5f, w14d5.halfWeek, 0.001f)
+        assertEquals("Week 14", w14d2.halfWeekMilestone.weekLabel)
+        assertEquals("Week 14.5", w14d5.halfWeekMilestone.weekLabel)
+        assertTrue(w14d5.halfWeekMilestone.fetusRelativeScale > w14d2.halfWeekMilestone.fetusRelativeScale)
+    }
 }

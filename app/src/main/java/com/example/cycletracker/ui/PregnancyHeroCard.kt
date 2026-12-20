@@ -31,13 +31,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,18 +62,24 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.cycletracker.R
 import com.example.cycletracker.domain.BabyStage
+import com.example.cycletracker.domain.FruitArt
+import com.example.cycletracker.domain.HalfWeekMilestone
+import com.example.cycletracker.domain.PregnancyCalculator
 import com.example.cycletracker.domain.PregnancyProgress
 import com.example.cycletracker.domain.PregnancyVisualStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val PregnancyCardShape = RoundedCornerShape(24.dp)
@@ -103,9 +112,9 @@ private val PregnancyLightBorder = Brush.linearGradient(
 
 private val PregnancyWeekStyle = TextStyle(
     fontFamily = MayaFontFamily,
-    fontSize = 36.sp,
+    fontSize = 34.sp,
     fontWeight = FontWeight.ExtraBold,
-    lineHeight = 38.sp,
+    lineHeight = 36.sp,
     letterSpacing = (-0.035).em,
     fontFeatureSettings = "tnum"
 )
@@ -118,38 +127,43 @@ private val PregnancyMetaStyle = TextStyle(
 )
 
 @DrawableRes
-internal fun drawableForBabyStage(
-    stage: BabyStage,
-    visualStyle: PregnancyVisualStyle = PregnancyVisualStyle.FRUIT
-): Int = when (visualStyle) {
-    PregnancyVisualStyle.FRUIT -> when (stage) {
-        BabyStage.POPPY_SEED -> R.drawable.baby_stage_01_poppy
-        BabyStage.BLUEBERRY -> R.drawable.baby_stage_02_blueberry
-        BabyStage.RASPBERRY -> R.drawable.baby_stage_03_raspberry
-        BabyStage.STRAWBERRY -> R.drawable.baby_stage_04_strawberry
-        BabyStage.LIME -> R.drawable.baby_stage_05_lime
-        BabyStage.AVOCADO -> R.drawable.baby_stage_06_avocado
-        BabyStage.BANANA -> R.drawable.baby_stage_07_banana
-        BabyStage.CORN_COB -> R.drawable.baby_stage_08_corn
-        BabyStage.EGGPLANT -> R.drawable.baby_stage_09_eggplant
-        BabyStage.BUTTERNUT_SQUASH -> R.drawable.baby_stage_10_squash
-        BabyStage.PINEAPPLE -> R.drawable.baby_stage_11_pineapple
-        BabyStage.WATERMELON -> R.drawable.baby_stage_12_watermelon
-    }
-    PregnancyVisualStyle.FETUS -> when (stage) {
-        BabyStage.POPPY_SEED -> R.drawable.fetus_stage_01
-        BabyStage.BLUEBERRY -> R.drawable.fetus_stage_02
-        BabyStage.RASPBERRY -> R.drawable.fetus_stage_03
-        BabyStage.STRAWBERRY -> R.drawable.fetus_stage_04
-        BabyStage.LIME -> R.drawable.fetus_stage_05
-        BabyStage.AVOCADO -> R.drawable.fetus_stage_06
-        BabyStage.BANANA -> R.drawable.fetus_stage_07
-        BabyStage.CORN_COB -> R.drawable.fetus_stage_08
-        BabyStage.EGGPLANT -> R.drawable.fetus_stage_09
-        BabyStage.BUTTERNUT_SQUASH -> R.drawable.fetus_stage_10
-        BabyStage.PINEAPPLE -> R.drawable.fetus_stage_11
-        BabyStage.WATERMELON -> R.drawable.fetus_stage_12
-    }
+internal fun drawableForFruitArt(art: FruitArt): Int = when (art) {
+    FruitArt.POPPY_SEED -> R.drawable.baby_stage_01_poppy
+    FruitArt.SESAME_SEED -> R.drawable.baby_stage_sesame
+    FruitArt.LENTIL -> R.drawable.baby_stage_lentil
+    FruitArt.BLUEBERRY -> R.drawable.baby_stage_02_blueberry
+    FruitArt.RASPBERRY -> R.drawable.baby_stage_03_raspberry
+    FruitArt.GRAPE -> R.drawable.baby_stage_grape
+    FruitArt.CHERRY -> R.drawable.baby_stage_cherry
+    FruitArt.STRAWBERRY -> R.drawable.baby_stage_04_strawberry
+    FruitArt.FIG -> R.drawable.baby_stage_fig
+    FruitArt.LIME -> R.drawable.baby_stage_05_lime
+    FruitArt.PEACH -> R.drawable.baby_stage_peach
+    FruitArt.APPLE -> R.drawable.baby_stage_apple
+    FruitArt.AVOCADO -> R.drawable.baby_stage_06_avocado
+    FruitArt.PEAR -> R.drawable.baby_stage_pear
+    FruitArt.BANANA -> R.drawable.baby_stage_07_banana
+    FruitArt.CORN_COB -> R.drawable.baby_stage_08_corn
+    FruitArt.EGGPLANT -> R.drawable.baby_stage_09_eggplant
+    FruitArt.SQUASH -> R.drawable.baby_stage_10_squash
+    FruitArt.PINEAPPLE -> R.drawable.baby_stage_11_pineapple
+    FruitArt.WATERMELON -> R.drawable.baby_stage_12_watermelon
+}
+
+@DrawableRes
+internal fun drawableForFetusStage(stage: BabyStage): Int = when (stage) {
+    BabyStage.POPPY_SEED -> R.drawable.fetus_stage_01
+    BabyStage.BLUEBERRY -> R.drawable.fetus_stage_02
+    BabyStage.RASPBERRY -> R.drawable.fetus_stage_03
+    BabyStage.STRAWBERRY -> R.drawable.fetus_stage_04
+    BabyStage.LIME -> R.drawable.fetus_stage_05
+    BabyStage.AVOCADO -> R.drawable.fetus_stage_06
+    BabyStage.BANANA -> R.drawable.fetus_stage_07
+    BabyStage.CORN_COB -> R.drawable.fetus_stage_08
+    BabyStage.EGGPLANT -> R.drawable.fetus_stage_09
+    BabyStage.BUTTERNUT_SQUASH -> R.drawable.fetus_stage_10
+    BabyStage.PINEAPPLE -> R.drawable.fetus_stage_11
+    BabyStage.WATERMELON -> R.drawable.fetus_stage_12
 }
 
 @Composable
@@ -161,7 +175,8 @@ internal fun PregnancyHeroCard(
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val animationsPaused = rememberPauseAnimations(isObscured = pauseAnimations)
+    var showHalfWeekExplorer by remember { mutableStateOf(false) }
+    val animationsPaused = rememberPauseAnimations(isObscured = pauseAnimations || showHalfWeekExplorer)
 
     val primaryTextColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val secondaryTextColor = if (isDark) Color(0xFFE2D9EC) else Color(0xFF3B2A42)
@@ -169,63 +184,28 @@ internal fun PregnancyHeroCard(
 
     val isInDueRange = !progress.asOfDate.isBefore(progress.info.dueDateRangeStart) &&
         !progress.asOfDate.isAfter(progress.info.dueDateRangeEnd)
-    val activeBandColor = when {
-        isInDueRange -> CyclePalette.DueRange
-        progress.trimester == 1 -> CyclePalette.Trimester1
-        progress.trimester == 2 -> CyclePalette.Trimester2
-        else -> CyclePalette.Trimester3
+    val progressFrac = progress.progressFraction.coerceIn(0.01f, 1f)
+    val activeBandColor = if (isInDueRange) {
+        CyclePalette.DueRange
+    } else {
+        Color(CyclePalette.pregnancyRingColorArgb(progressFrac))
     }
-    val activeBandDarkColor = when {
-        isInDueRange -> CyclePalette.DueRangeDark
-        progress.trimester == 1 -> CyclePalette.Trimester1Dark
-        progress.trimester == 2 -> CyclePalette.Trimester2Dark
-        else -> CyclePalette.Trimester3Dark
+    val activeBandDarkColor = if (isInDueRange) {
+        CyclePalette.DueRangeDark
+    } else {
+        Color(CyclePalette.pregnancyRingCoreColorArgb(progressFrac))
     }
     val pillAccent = if (isDark) activeBandColor else activeBandDarkColor
     val pillBgColor = if (isDark) pillAccent.copy(alpha = 0.20f) else pillAccent.copy(alpha = 0.13f)
     val ringBackingColor = MaterialTheme.colorScheme.background
 
-    val bobPhase: Float
-    val breathScale: Float
-    val swayDegrees: Float
     val wavePhase: Float
     val pulseProgress: Float
-
     if (animationsPaused) {
-        bobPhase = 0f
-        breathScale = 1f
-        swayDegrees = 0f
         wavePhase = 0f
         pulseProgress = 1f
     } else {
         val infinite = rememberInfiniteTransition(label = "pregnancyHero")
-        val bob by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 3600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "babyBob"
-        )
-        val breath by infinite.animateFloat(
-            initialValue = 0.965f,
-            targetValue = 1.04f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "babyBreath"
-        )
-        val sway by infinite.animateFloat(
-            initialValue = -3.2f,
-            targetValue = 3.2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2700, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "babySway"
-        )
         val wave by infinite.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
@@ -244,9 +224,6 @@ internal fun PregnancyHeroCard(
             ),
             label = "pregnancyPulse"
         )
-        bobPhase = bob
-        breathScale = breath
-        swayDegrees = sway
         wavePhase = wave
         pulseProgress = pulse
     }
@@ -255,7 +232,7 @@ internal fun PregnancyHeroCard(
     val tapBounce = remember { Animatable(0f) }
     var bounceJob by remember { mutableStateOf<Job?>(null) }
 
-    val stage = progress.stage
+    val hw = progress.halfWeekMilestone
     val dueDateStr = remember(progress.info.estimatedDueDate) {
         progress.info.estimatedDueDate.format(CyclePalette.HISTORY_DATE_FMT)
     }
@@ -326,7 +303,6 @@ internal fun PregnancyHeroCard(
                     onDrawBehind {
                         drawRect(brush = auraBrush)
 
-                        // Soft gentle luminous tide along bottom edge
                         wavePath.reset()
                         val baseY = h * 0.82f
                         wavePath.moveTo(0f, h)
@@ -381,21 +357,19 @@ internal fun PregnancyHeroCard(
 
                     Spacer(Modifier.height(6.dp))
 
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = "Week ${progress.displayWeek}",
-                            color = primaryTextColor,
-                            style = PregnancyWeekStyle,
-                            maxLines = 1
-                        )
-                    }
+                    Text(
+                        text = hw.weekLabel,
+                        color = primaryTextColor,
+                        style = PregnancyWeekStyle,
+                        maxLines = 1
+                    )
 
                     Spacer(Modifier.height(2.dp))
 
                     val subtitleLine = if (visualStyle == PregnancyVisualStyle.FRUIT) {
-                        "Size of ${stage.articlePrefix} ${stage.sizeName} (${stage.sizeMetric})"
+                        "Size of ${hw.articlePrefix} ${hw.fruitName} (${hw.sizeMetric})"
                     } else {
-                        "${stage.milestone} (${stage.sizeMetric})"
+                        "${hw.milestone} (${hw.sizeMetric})"
                     }
                     Text(
                         text = subtitleLine,
@@ -430,89 +404,33 @@ internal fun PregnancyHeroCard(
                     )
                 }
 
-                // Animated baby-size / fetus illustration in a soft luminous halo + style switcher
+                // Animated half-week illustration (tap to explore all half-weeks) + Fruit/Baby switcher
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Box(
-                        modifier = Modifier.size(90.dp),
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { showHalfWeekExplorer = true }
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .drawWithCache {
-                                    val c = Offset(size.width / 2f, size.height / 2f)
-                                    val r = size.minDimension * 0.50f
-                                    val haloBrush = Brush.radialGradient(
-                                        colors = listOf(
-                                            CyclePalette.PregnancyPeach.copy(alpha = if (isDark) 0.34f else 0.28f),
-                                            CyclePalette.PregnancyLavender.copy(alpha = if (isDark) 0.16f else 0.12f),
-                                            Color.Transparent
-                                        ),
-                                        center = c,
-                                        radius = r
-                                    )
-                                    val ringBrush = Brush.sweepGradient(
-                                        colors = listOf(
-                                            CyclePalette.PregnancyPeach.copy(alpha = 0.55f),
-                                            CyclePalette.PregnancyRose.copy(alpha = 0.45f),
-                                            CyclePalette.PregnancyLavender.copy(alpha = 0.55f),
-                                            CyclePalette.PregnancyPeach.copy(alpha = 0.55f)
-                                        ),
-                                        center = c
-                                    )
-                                    val ringStroke = Stroke(width = 1.4.dp.toPx())
-                                    onDrawBehind {
-                                        drawCircle(brush = haloBrush, radius = r, center = c)
-                                        drawCircle(
-                                            brush = ringBrush,
-                                            radius = r * 0.88f,
-                                            center = c,
-                                            style = ringStroke
-                                        )
-                                    }
-                                }
+                        AnimatedHalfWeekStageVisual(
+                            milestone = hw,
+                            visualStyle = visualStyle,
+                            isDark = isDark,
+                            animationsPaused = animationsPaused,
+                            containerSize = 90.dp,
+                            artSize = 72.dp,
+                            tapBounceValue = tapBounce.value
                         )
-
-                        val floatOffsetDp = if (animationsPaused) 0f else sin(bobPhase.toDouble()).toFloat() * 4.5f
-                        val bounceScale = 1f + tapBounce.value * 0.14f
-                        val bounceLiftPx = -tapBounce.value * 14f
-
-                        AnimatedContent(
-                            targetState = visualStyle,
-                            transitionSpec = {
-                                (fadeIn(tween(220)) + scaleIn(initialScale = 0.86f, animationSpec = tween(220))) togetherWith
-                                    (fadeOut(tween(180)) + scaleOut(targetScale = 0.86f, animationSpec = tween(180)))
-                            },
-                            label = "pregnancyVisualStyleSwitch"
-                        ) { style ->
-                            Image(
-                                painter = painterResource(id = drawableForBabyStage(stage, style)),
-                                contentDescription = if (style == PregnancyVisualStyle.FRUIT) {
-                                    "Baby is the size of ${stage.articlePrefix} ${stage.sizeName}"
-                                } else {
-                                    "Fetus development stage at week ${progress.displayWeek}"
-                                },
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .graphicsLayer {
-                                        translationY = floatOffsetDp.dp.toPx() + bounceLiftPx
-                                        scaleX = breathScale * bounceScale
-                                        scaleY = breathScale * bounceScale
-                                        rotationZ = swayDegrees
-                                    }
-                            )
-                        }
                     }
 
                     // Compact Fruit / Baby mode switcher pill
                     Surface(
                         onClick = onToggleVisualStyle,
                         shape = PregnancyPillShape,
-                        color = if (isDark) Color.White.copy(alpha = 0.10f) else CyclePalette.PregnancyRose.copy(alpha = 0.12f)
+                        color = if (isDark) Color.White.copy(alpha = 0.10f) else activeBandColor.copy(alpha = 0.14f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
@@ -537,7 +455,7 @@ internal fun PregnancyHeroCard(
             }
         }
 
-        // Perimeter 40-week pregnancy progress ring with distinct Trimester 1 / 2 / 3 & Due Range bands
+        // Perimeter 40-week pregnancy progress ring with smoothly blurred Trimester 1 / 2 / 3 & Due Range bands
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -561,7 +479,6 @@ internal fun PregnancyHeroCard(
                     val pm = PathMeasure()
                     pm.setPath(perimeter, false)
                     val totalLen = pm.length
-                    val progressFrac = progress.progressFraction.coerceIn(0.01f, 1f)
                     val filledLen = totalLen * progressFrac
                     val markerPos = pm.getPosition(filledLen)
 
@@ -626,6 +543,328 @@ internal fun PregnancyHeroCard(
                 }
         )
     }
+
+    if (showHalfWeekExplorer) {
+        HalfWeekTimelineDialog(
+            initialHalfWeek = progress.halfWeek,
+            visualStyle = visualStyle,
+            isDark = isDark,
+            onToggleVisualStyle = onToggleVisualStyle,
+            onDismiss = { showHalfWeekExplorer = false }
+        )
+    }
+}
+
+/**
+ * Renders the animated image for a specific half-week milestone in either Fruit or Baby (Fetus)
+ * mode: smooth progressive scaling per half-week, continuous cross-morph between adjacent fetus
+ * stages, warm golden heartbeat pulse (Weeks 5.5+), floating bob, breathing scale, and gentle sway.
+ */
+@Composable
+internal fun AnimatedHalfWeekStageVisual(
+    milestone: HalfWeekMilestone,
+    visualStyle: PregnancyVisualStyle,
+    isDark: Boolean,
+    animationsPaused: Boolean,
+    containerSize: Dp,
+    artSize: Dp,
+    tapBounceValue: Float = 0f
+) {
+    val bobPhase: Float
+    val breathScale: Float
+    val swayDegrees: Float
+    val heartbeatPulse: Float
+
+    if (animationsPaused) {
+        bobPhase = 0f
+        breathScale = 1f
+        swayDegrees = 0f
+        heartbeatPulse = 0f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "halfWeekStageArt")
+        val bob by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "stageBob"
+        )
+        val breath by infinite.animateFloat(
+            initialValue = 0.965f,
+            targetValue = 1.04f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "stageBreath"
+        )
+        val maxSway = if (visualStyle == PregnancyVisualStyle.FETUS && milestone.hasGentleKick) 4.8f else 3.0f
+        val sway by infinite.animateFloat(
+            initialValue = -maxSway,
+            targetValue = maxSway,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = if (milestone.hasGentleKick) 2200 else 2700,
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "stageSway"
+        )
+        val beat by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 920, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "stageHeartbeat"
+        )
+        bobPhase = bob
+        breathScale = breath
+        swayDegrees = sway
+        heartbeatPulse = beat
+    }
+
+    val stageFrac = ((milestone.halfWeek - 1f) / 39f).coerceIn(0f, 1f)
+    val ringAccent = Color(CyclePalette.pregnancyRingColorArgb(stageFrac))
+
+    Box(
+        modifier = Modifier.size(containerSize),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawWithCache {
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    val r = size.minDimension * 0.50f
+                    val haloBrush = Brush.radialGradient(
+                        colors = listOf(
+                            ringAccent.copy(alpha = if (isDark) 0.34f else 0.26f),
+                            CyclePalette.PregnancyLavender.copy(alpha = if (isDark) 0.14f else 0.10f),
+                            Color.Transparent
+                        ),
+                        center = c,
+                        radius = r
+                    )
+                    val ringBrush = Brush.sweepGradient(
+                        colors = listOf(
+                            ringAccent.copy(alpha = 0.65f),
+                            CyclePalette.PregnancyPeach.copy(alpha = 0.45f),
+                            ringAccent.copy(alpha = 0.65f)
+                        ),
+                        center = c
+                    )
+                    val ringStroke = Stroke(width = 1.4.dp.toPx())
+                    onDrawBehind {
+                        drawCircle(brush = haloBrush, radius = r, center = c)
+                        if (visualStyle == PregnancyVisualStyle.FETUS && milestone.hasHeartbeatGlow) {
+                            drawCircle(
+                                color = Color(0xFFFDE68A).copy(alpha = 0.10f + heartbeatPulse * 0.20f),
+                                radius = r * (0.48f + heartbeatPulse * 0.16f),
+                                center = c
+                            )
+                        }
+                        drawCircle(
+                            brush = ringBrush,
+                            radius = r * 0.88f,
+                            center = c,
+                            style = ringStroke
+                        )
+                    }
+                }
+        )
+
+        val floatOffsetDp = if (animationsPaused) 0f else sin(bobPhase.toDouble()).toFloat() * 4.5f
+        val bounceScale = 1f + tapBounceValue * 0.14f
+        val bounceLiftPx = -tapBounceValue * 14f
+
+        AnimatedContent(
+            targetState = visualStyle,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(initialScale = 0.86f, animationSpec = tween(220))) togetherWith
+                    (fadeOut(tween(180)) + scaleOut(targetScale = 0.86f, animationSpec = tween(180)))
+            },
+            label = "pregnancyVisualStyleSwitch"
+        ) { style ->
+            if (style == PregnancyVisualStyle.FRUIT) {
+                val totalScale = milestone.fruitRelativeScale * breathScale * bounceScale
+                Image(
+                    painter = painterResource(id = drawableForFruitArt(milestone.fruitArt)),
+                    contentDescription = "Baby is the size of ${milestone.articlePrefix} ${milestone.fruitName}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(artSize)
+                        .graphicsLayer {
+                            translationY = floatOffsetDp.dp.toPx() + bounceLiftPx
+                            scaleX = totalScale
+                            scaleY = totalScale
+                            rotationZ = swayDegrees
+                        }
+                )
+            } else {
+                val totalScale = milestone.fetusRelativeScale * breathScale * bounceScale
+                val morph = milestone.fetusMorphFraction
+                Box(
+                    modifier = Modifier
+                        .size(artSize)
+                        .graphicsLayer {
+                            translationY = floatOffsetDp.dp.toPx() + bounceLiftPx
+                            scaleX = totalScale
+                            scaleY = totalScale
+                            rotationZ = swayDegrees
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = drawableForFetusStage(milestone.fetusFromStage)),
+                        contentDescription = "Fetus at ${milestone.weekLabel}",
+                        contentScale = ContentScale.Fit,
+                        alpha = if (milestone.fetusFromStage == milestone.fetusToStage) 1f else (1f - morph),
+                        modifier = Modifier.matchParentSize()
+                    )
+                    if (milestone.fetusFromStage != milestone.fetusToStage && morph > 0.01f) {
+                        Image(
+                            painter = painterResource(id = drawableForFetusStage(milestone.fetusToStage)),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            alpha = morph,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HalfWeekTimelineDialog(
+    initialHalfWeek: Float,
+    visualStyle: PregnancyVisualStyle,
+    isDark: Boolean,
+    onToggleVisualStyle: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var sliderHalfWeek by remember(initialHalfWeek) {
+        mutableFloatStateOf(initialHalfWeek.coerceIn(4.0f, 40.5f))
+    }
+    val snappedHalfWeek = ((sliderHalfWeek * 2f).roundToInt() / 2f).coerceIn(4.0f, 40.5f)
+    val milestone = remember(snappedHalfWeek) {
+        PregnancyCalculator.milestoneForHalfWeek(snappedHalfWeek)
+    }
+    val stageFrac = ((snappedHalfWeek - 1f) / 39f).coerceIn(0f, 1f)
+    val accent = Color(CyclePalette.pregnancyRingColorArgb(stageFrac))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = milestone.weekLabel,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Surface(
+                    onClick = onToggleVisualStyle,
+                    shape = PregnancyPillShape,
+                    color = accent.copy(alpha = 0.16f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        StyleSwitchChip(
+                            label = "Fruit",
+                            selected = visualStyle == PregnancyVisualStyle.FRUIT,
+                            accentColor = accent,
+                            isDark = isDark
+                        )
+                        StyleSwitchChip(
+                            label = "Baby",
+                            selected = visualStyle == PregnancyVisualStyle.FETUS,
+                            accentColor = accent,
+                            isDark = isDark
+                        )
+                    }
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AnimatedHalfWeekStageVisual(
+                    milestone = milestone,
+                    visualStyle = visualStyle,
+                    isDark = isDark,
+                    animationsPaused = false,
+                    containerSize = 136.dp,
+                    artSize = 108.dp
+                )
+
+                Text(
+                    text = "${milestone.fruitName}  •  ${milestone.sizeMetric}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = milestone.milestone,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Slider(
+                    value = snappedHalfWeek,
+                    onValueChange = { sliderHalfWeek = ((it * 2f).roundToInt() / 2f).coerceIn(4.0f, 40.5f) },
+                    valueRange = 4.0f..40.5f,
+                    steps = 72,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { sliderHalfWeek = (snappedHalfWeek - 0.5f).coerceAtLeast(4.0f) },
+                        enabled = snappedHalfWeek > 4.0f
+                    ) {
+                        Text("−0.5w", fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(
+                        text = "Every ½ week (4.0 – 40.5)",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = { sliderHalfWeek = (snappedHalfWeek + 0.5f).coerceAtMost(40.5f) },
+                        enabled = snappedHalfWeek < 40.5f
+                    ) {
+                        Text("+0.5w", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done", fontWeight = FontWeight.Bold)
+            }
+        }
+    )
 }
 
 @Composable

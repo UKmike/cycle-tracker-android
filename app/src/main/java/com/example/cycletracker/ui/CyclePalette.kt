@@ -148,8 +148,8 @@ object CyclePalette {
     val CalendarDueRangeGlow = Color(0xFF818CF8)
     val CalendarDueRangeText = Color(0xFFFFFFFF)
 
-    val CalendarDueDate = Color(0xFF4F46E5)
-    val CalendarDueDateGlow = Color(0xFFA5B4FC)
+    val CalendarDueDate = Color(0xFFD946EF)
+    val CalendarDueDateGlow = Color(0xFFF0ABFC)
     val CalendarDueDateText = Color(0xFFFFFFFF)
 
     private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {

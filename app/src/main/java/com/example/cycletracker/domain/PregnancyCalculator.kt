@@ -56,23 +56,7 @@ enum class FetusArt {
     STAGE_13,
     STAGE_14,
     STAGE_15,
-    STAGE_16,
-    STAGE_17,
-    STAGE_18,
-    STAGE_19,
-    STAGE_20,
-    STAGE_21,
-    STAGE_22,
-    STAGE_23,
-    STAGE_24,
-    STAGE_25,
-    STAGE_26,
-    STAGE_27,
-    STAGE_28,
-    STAGE_29,
-    STAGE_30,
-    STAGE_31,
-    STAGE_32
+    STAGE_16
 }
 
 data class HalfWeekMilestone(
@@ -425,38 +409,22 @@ object PregnancyCalculator {
     }
 
     fun fetusArtForHalfWeek(halfWeek: Float): FetusArt = when {
-        halfWeek < 3.5f -> FetusArt.STAGE_01
-        halfWeek < 5.0f -> FetusArt.STAGE_02
-        halfWeek < 6.0f -> FetusArt.STAGE_03
-        halfWeek < 7.0f -> FetusArt.STAGE_04
-        halfWeek < 8.0f -> FetusArt.STAGE_05
-        halfWeek < 9.0f -> FetusArt.STAGE_06
-        halfWeek < 10.5f -> FetusArt.STAGE_07
-        halfWeek < 12.0f -> FetusArt.STAGE_08
-        halfWeek < 13.5f -> FetusArt.STAGE_09
-        halfWeek < 15.0f -> FetusArt.STAGE_10
-        halfWeek < 16.5f -> FetusArt.STAGE_11
-        halfWeek < 18.0f -> FetusArt.STAGE_12
-        halfWeek < 19.0f -> FetusArt.STAGE_13
-        halfWeek < 20.0f -> FetusArt.STAGE_14
-        halfWeek < 21.0f -> FetusArt.STAGE_15
-        halfWeek < 22.0f -> FetusArt.STAGE_16
-        halfWeek < 23.0f -> FetusArt.STAGE_17
-        halfWeek < 24.0f -> FetusArt.STAGE_18
-        halfWeek < 25.0f -> FetusArt.STAGE_19
-        halfWeek < 26.0f -> FetusArt.STAGE_20
-        halfWeek < 27.0f -> FetusArt.STAGE_21
-        halfWeek < 28.0f -> FetusArt.STAGE_22
-        halfWeek < 29.0f -> FetusArt.STAGE_23
-        halfWeek < 30.0f -> FetusArt.STAGE_24
-        halfWeek < 31.0f -> FetusArt.STAGE_25
-        halfWeek < 32.0f -> FetusArt.STAGE_26
-        halfWeek < 33.5f -> FetusArt.STAGE_27
-        halfWeek < 35.0f -> FetusArt.STAGE_28
-        halfWeek < 36.5f -> FetusArt.STAGE_29
-        halfWeek < 38.0f -> FetusArt.STAGE_30
-        halfWeek < 40.0f -> FetusArt.STAGE_31
-        else -> FetusArt.STAGE_32
+        halfWeek < 4.0f -> FetusArt.STAGE_01   // Wk 1–3.5: Blastocyst cell cluster
+        halfWeek < 5.0f -> FetusArt.STAGE_02   // Wk 4–4.5: Curved C-embryo with somites & tail
+        halfWeek < 6.5f -> FetusArt.STAGE_03   // Wk 5–6: Tadpole embryo, heart glow, limb buds
+        halfWeek < 8.5f -> FetusArt.STAGE_04   // Wk 6.5–8: Huge head (50%), webbed paddles
+        halfWeek < 10.5f -> FetusArt.STAGE_05  // Wk 8.5–10: Early fetus, huge head, spindly limbs
+        halfWeek < 12.5f -> FetusArt.STAGE_06  // Wk 10.5–12: Huge head (40%), lean translucent body
+        halfWeek < 15.0f -> FetusArt.STAGE_07  // Wk 12.5–14.5: Head ~1/3, slender bald fetus
+        halfWeek < 17.5f -> FetusArt.STAGE_08  // Wk 15–17: Lean lanky bald fetus, zero fat
+        halfWeek < 20.0f -> FetusArt.STAGE_09  // Wk 17.5–19.5: Skinny slightly wrinkled rosy skin
+        halfWeek < 22.5f -> FetusArt.STAGE_10  // Wk 20–22: Lean fetus, faintest downy fuzz
+        halfWeek < 25.5f -> FetusArt.STAGE_11  // Wk 22.5–25: Slim fetus, light fine hair
+        halfWeek < 28.0f -> FetusArt.STAGE_12  // Wk 25.5–27.5: Early fat smoothing pink skin
+        halfWeek < 31.0f -> FetusArt.STAGE_13  // Wk 28–30.5: Filling out, fuller soft hair
+        halfWeek < 34.5f -> FetusArt.STAGE_14  // Wk 31–34: Plumper cheeks & rounded limbs
+        halfWeek < 38.0f -> FetusArt.STAGE_15  // Wk 34.5–37.5: Chubby late-term, head-down vertex
+        else -> FetusArt.STAGE_16              // Wk 38–42: Full-term rosy-cheeked newborn
     }
 
     fun allHalfWeekMilestones(fromHalfWeek: Float = 4.0f, toHalfWeek: Float = 40.5f): List<HalfWeekMilestone> {

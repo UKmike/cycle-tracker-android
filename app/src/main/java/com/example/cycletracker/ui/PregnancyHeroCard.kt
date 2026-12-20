@@ -160,43 +160,22 @@ internal fun drawableForFruitArt(art: FruitArt): Int = when (art) {
 
 @DrawableRes
 internal fun drawableForFetusArt(art: FetusArt): Int = when (art) {
-    // 1. Blastocyst & early embryos
-    FetusArt.STAGE_01 -> R.drawable.fetus_stage_01
-    FetusArt.STAGE_02 -> R.drawable.fetus_mid_01
-    FetusArt.STAGE_03 -> R.drawable.fetus_stage_02
-    FetusArt.STAGE_04 -> R.drawable.fetus_mid_02
-    FetusArt.STAGE_05 -> R.drawable.fetus_stage_03
-    FetusArt.STAGE_06 -> R.drawable.fetus_mid_03
-    // 2. Slender bald fetuses
-    FetusArt.STAGE_07 -> R.drawable.fetus_stage_04
-    FetusArt.STAGE_08 -> R.drawable.fetus_mid_04
-    FetusArt.STAGE_09 -> R.drawable.fetus_stage_05
-    FetusArt.STAGE_10 -> R.drawable.fetus_stage_06
-    FetusArt.STAGE_11 -> R.drawable.fetus_pose_02
-    FetusArt.STAGE_12 -> R.drawable.fetus_mid_05
-    // 3. Fuller & active bald fetuses
-    FetusArt.STAGE_13 -> R.drawable.fetus_mid_06
-    FetusArt.STAGE_14 -> R.drawable.fetus_stage_07
-    FetusArt.STAGE_15 -> R.drawable.fetus_pose_01
-    FetusArt.STAGE_16 -> R.drawable.fetus_mid_07
-    FetusArt.STAGE_17 -> R.drawable.fetus_stage_08
-    FetusArt.STAGE_18 -> R.drawable.fetus_pose_03
-    FetusArt.STAGE_19 -> R.drawable.fetus_pose_04
-    // 4. First faint wisps -> soft fine hair
-    FetusArt.STAGE_20 -> R.drawable.fetus_mid_08
-    FetusArt.STAGE_21 -> R.drawable.fetus_stage_09
-    FetusArt.STAGE_22 -> R.drawable.fetus_pose_05
-    FetusArt.STAGE_23 -> R.drawable.fetus_mid_09
-    FetusArt.STAGE_24 -> R.drawable.fetus_pose_06
-    FetusArt.STAGE_25 -> R.drawable.fetus_stage_10
-    FetusArt.STAGE_26 -> R.drawable.fetus_stage_11
-    FetusArt.STAGE_27 -> R.drawable.fetus_stage_12
-    // 5. Head-down & full-term chubby newborn with lush hair
-    FetusArt.STAGE_28 -> R.drawable.fetus_pose_08
-    FetusArt.STAGE_29 -> R.drawable.fetus_mid_11
-    FetusArt.STAGE_30 -> R.drawable.fetus_pose_07
-    FetusArt.STAGE_31 -> R.drawable.fetus_mid_10
-    FetusArt.STAGE_32 -> R.drawable.fetus_mid_12
+    FetusArt.STAGE_01 -> R.drawable.fetus_01
+    FetusArt.STAGE_02 -> R.drawable.fetus_02
+    FetusArt.STAGE_03 -> R.drawable.fetus_03
+    FetusArt.STAGE_04 -> R.drawable.fetus_04
+    FetusArt.STAGE_05 -> R.drawable.fetus_05
+    FetusArt.STAGE_06 -> R.drawable.fetus_06
+    FetusArt.STAGE_07 -> R.drawable.fetus_07
+    FetusArt.STAGE_08 -> R.drawable.fetus_08
+    FetusArt.STAGE_09 -> R.drawable.fetus_09
+    FetusArt.STAGE_10 -> R.drawable.fetus_10
+    FetusArt.STAGE_11 -> R.drawable.fetus_11
+    FetusArt.STAGE_12 -> R.drawable.fetus_12
+    FetusArt.STAGE_13 -> R.drawable.fetus_13
+    FetusArt.STAGE_14 -> R.drawable.fetus_14
+    FetusArt.STAGE_15 -> R.drawable.fetus_15
+    FetusArt.STAGE_16 -> R.drawable.fetus_16
 }
 
 @Composable
@@ -756,14 +735,11 @@ internal fun AnimatedHalfWeekStageVisual(
             "Fetus at ${milestone.weekLabel}"
         }
 
-        val halfStepTilt = if (milestone.isHalfStep) 6.5f else -3.0f
-        val mirrorHalfStepFetus = visualStyle == PregnancyVisualStyle.FETUS && milestone.isHalfStep
-
         AnimatedContent(
             targetState = Triple(visualStyle, milestone.halfWeek, targetDrawable),
             transitionSpec = {
-                (fadeIn(tween(200)) + scaleIn(initialScale = 0.84f, animationSpec = tween(220))) togetherWith
-                    (fadeOut(tween(150)) + scaleOut(targetScale = 0.84f, animationSpec = tween(150)))
+                (fadeIn(tween(200)) + scaleIn(initialScale = 0.90f, animationSpec = tween(220))) togetherWith
+                    (fadeOut(tween(150)) + scaleOut(targetScale = 0.90f, animationSpec = tween(150)))
             },
             label = "pregnancyVisualStyleSwitch"
         ) { (_, _, drawableId) ->
@@ -776,9 +752,9 @@ internal fun AnimatedHalfWeekStageVisual(
                     .size(artSize)
                     .graphicsLayer {
                         translationY = floatOffsetDp.dp.toPx() + bounceLiftPx
-                        scaleX = if (mirrorHalfStepFetus) -totalScale else totalScale
+                        scaleX = totalScale
                         scaleY = totalScale
-                        rotationZ = swayDegrees + halfStepTilt
+                        rotationZ = swayDegrees
                     }
             )
         }

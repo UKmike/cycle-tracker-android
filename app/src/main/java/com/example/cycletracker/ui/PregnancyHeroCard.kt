@@ -166,8 +166,23 @@ internal fun PregnancyHeroCard(
     val primaryTextColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val secondaryTextColor = if (isDark) Color(0xFFE2D9EC) else Color(0xFF3B2A42)
     val footerTextColor = if (isDark) Color(0xFFB5A7C6) else Color(0xFF6B5577)
-    val pillAccent = if (isDark) CyclePalette.PregnancyPeach else CyclePalette.PregnancyLightAccent
-    val pillBgColor = if (isDark) pillAccent.copy(alpha = 0.20f) else pillAccent.copy(alpha = 0.12f)
+
+    val isInDueRange = !progress.asOfDate.isBefore(progress.info.dueDateRangeStart) &&
+        !progress.asOfDate.isAfter(progress.info.dueDateRangeEnd)
+    val activeBandColor = when {
+        isInDueRange -> CyclePalette.DueRange
+        progress.trimester == 1 -> CyclePalette.Trimester1
+        progress.trimester == 2 -> CyclePalette.Trimester2
+        else -> CyclePalette.Trimester3
+    }
+    val activeBandDarkColor = when {
+        isInDueRange -> CyclePalette.DueRangeDark
+        progress.trimester == 1 -> CyclePalette.Trimester1Dark
+        progress.trimester == 2 -> CyclePalette.Trimester2Dark
+        else -> CyclePalette.Trimester3Dark
+    }
+    val pillAccent = if (isDark) activeBandColor else activeBandDarkColor
+    val pillBgColor = if (isDark) pillAccent.copy(alpha = 0.20f) else pillAccent.copy(alpha = 0.13f)
     val ringBackingColor = MaterialTheme.colorScheme.background
 
     val bobPhase: Float
@@ -289,8 +304,8 @@ internal fun PregnancyHeroCard(
                     val auraRadius = (w * 0.55f).coerceAtLeast(1f)
                     val auraBrush = Brush.radialGradient(
                         colors = listOf(
-                            CyclePalette.PregnancyRose.copy(alpha = if (isDark) 0.26f else 0.16f),
-                            CyclePalette.PregnancyLavender.copy(alpha = if (isDark) 0.14f else 0.08f),
+                            activeBandColor.copy(alpha = if (isDark) 0.26f else 0.16f),
+                            activeBandColor.copy(alpha = if (isDark) 0.10f else 0.06f),
                             Color.Transparent
                         ),
                         center = auraCenter,
@@ -299,8 +314,8 @@ internal fun PregnancyHeroCard(
                     val wavePath = Path()
                     val waveBrush = Brush.verticalGradient(
                         colors = listOf(
-                            CyclePalette.PregnancyRose.copy(alpha = if (isDark) 0.20f else 0.14f),
-                            CyclePalette.PregnancyLavender.copy(alpha = if (isDark) 0.05f else 0.03f)
+                            activeBandColor.copy(alpha = if (isDark) 0.20f else 0.14f),
+                            activeBandColor.copy(alpha = if (isDark) 0.04f else 0.02f)
                         ),
                         startY = h * 0.60f,
                         endY = h
@@ -522,7 +537,7 @@ internal fun PregnancyHeroCard(
             }
         }
 
-        // Perimeter 40-week pregnancy progress ring with pulsing luminous marker
+        // Perimeter 40-week pregnancy progress ring with distinct Trimester 1 / 2 / 3 & Due Range bands
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -546,29 +561,31 @@ internal fun PregnancyHeroCard(
                     val pm = PathMeasure()
                     pm.setPath(perimeter, false)
                     val totalLen = pm.length
-                    val filledLen = (totalLen * progress.progressFraction.coerceIn(0.01f, 1f))
-                    val progressPath = Path()
-                    pm.getSegment(0f, filledLen, progressPath, true)
+                    val progressFrac = progress.progressFraction.coerceIn(0.01f, 1f)
+                    val filledLen = totalLen * progressFrac
                     val markerPos = pm.getPosition(filledLen)
 
-                    val trackColor = if (isDark) {
-                        Color.White.copy(alpha = 0.12f)
-                    } else {
-                        CyclePalette.PregnancyRose.copy(alpha = 0.18f)
+                    val totalSteps = 120
+                    val segments = Array(totalSteps) { step ->
+                        val d0 = totalLen * step / totalSteps
+                        val d1 = (totalLen * (step + 1) / totalSteps + 0.8f).coerceAtMost(totalLen)
+                        Path().also { seg -> pm.getSegment(d0, d1, seg, true) }
                     }
-                    val progressBrush = Brush.linearGradient(
-                        colors = listOf(
-                            CyclePalette.PregnancyPeach,
-                            CyclePalette.PregnancyRose,
-                            CyclePalette.PregnancyLavender,
-                            CyclePalette.PregnancyGold
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(w, h)
-                    )
+                    val upcomingAlpha = if (isDark) 0.30f else 0.28f
+                    val segmentColors = Array(totalSteps) { step ->
+                        val u = (step + 0.5f) / totalSteps
+                        val base = Color(CyclePalette.pregnancyRingColorArgb(u))
+                        if (u <= progressFrac) base else base.copy(alpha = upcomingAlpha)
+                    }
+
                     val backingStroke = Stroke(width = strokeWidth + backingExtra, cap = StrokeCap.Butt)
-                    val trackStroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                    val fillStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    val segStroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                    val tickColor = if (isDark) Color.White else Color(0xFF0F172A)
+                    val tickStrokePx = 2.dp.toPx()
+                    val midX = w / 2f
+                    val topY = strokeWidth / 2f
+                    val haloColor = Color(CyclePalette.pregnancyRingColorArgb(progressFrac))
+                    val dotColor = Color(CyclePalette.pregnancyRingCoreColorArgb(progressFrac))
                     val haloRadius = 7.dp.toPx()
                     val dotRadius = 4.2.dp.toPx()
                     val rippleBase = 6.dp.toPx()
@@ -576,24 +593,32 @@ internal fun PregnancyHeroCard(
 
                     onDrawBehind {
                         drawPath(path = perimeter, color = ringBackingColor, style = backingStroke)
-                        drawPath(path = perimeter, color = trackColor, style = trackStroke)
-                        drawPath(path = progressPath, brush = progressBrush, style = fillStroke)
+                        for (step in 0 until totalSteps) {
+                            drawPath(path = segments[step], color = segmentColors[step], style = segStroke)
+                        }
+                        drawLine(
+                            color = tickColor,
+                            start = Offset(midX, topY - strokeWidth * 0.55f),
+                            end = Offset(midX, topY + strokeWidth * 0.55f),
+                            strokeWidth = tickStrokePx,
+                            cap = StrokeCap.Round
+                        )
 
                         if (!animationsPaused && pulseProgress < 0.99f) {
                             val rippleAlpha = (1f - pulseProgress) * 0.55f
                             drawCircle(
-                                color = CyclePalette.PregnancyPeach.copy(alpha = rippleAlpha),
+                                color = haloColor.copy(alpha = rippleAlpha),
                                 radius = rippleBase + rippleSpan * pulseProgress,
                                 center = markerPos
                             )
                         }
                         drawCircle(
-                            color = CyclePalette.PregnancyPeach,
+                            color = haloColor,
                             radius = haloRadius,
                             center = markerPos
                         )
                         drawCircle(
-                            color = CyclePalette.PregnancyLightAccent,
+                            color = dotColor,
                             radius = dotRadius,
                             center = markerPos
                         )

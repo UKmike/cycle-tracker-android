@@ -395,9 +395,12 @@ class CycleWidgetProvider : AppWidgetProvider() {
             )
 
             val todayStyle = if (pregnancyProgress != null) {
+                val activeArgb = CyclePalette.pregnancyRingColorArgb(
+                    pregnancyProgress.progressFraction.coerceIn(0.01f, 1f)
+                )
                 WidgetStyle(
-                    textColor = CyclePalette.ARGB_PREGNANCY_PEACH,
-                    footerColor = CyclePalette.ARGB_PREGNANCY_LAVENDER,
+                    textColor = activeArgb,
+                    footerColor = CyclePalette.blendArgb(activeArgb, Color.WHITE, 0.35f),
                     statusLabel = "Pregnancy"
                 )
             } else {
@@ -663,7 +666,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
                     strokeCap = Paint.Cap.BUTT
                 }
 
-                // 3-trimester smooth pregnancy gradient around the entire 40-week edge:
+                // Distinct Trimester 1 / Trimester 2 / Trimester 3 / Due Range bands around the edge:
                 // completed arc at full vibrancy, upcoming weeks as a soft translucent track.
                 val progressFrac = pregnancyProgress.progressFraction.coerceIn(0.01f, 1f)
                 val totalSteps = 120
@@ -674,28 +677,12 @@ class CycleWidgetProvider : AppWidgetProvider() {
                     segPath.reset()
                     pm.getSegment(d0, d1, segPath, true)
 
-                    val baseColor = when {
-                        u < 0.33f -> CyclePalette.blendArgb(
-                            CyclePalette.ARGB_PREGNANCY_PEACH,
-                            CyclePalette.ARGB_PREGNANCY_ROSE,
-                            u / 0.33f
-                        )
-                        u < 0.67f -> CyclePalette.blendArgb(
-                            CyclePalette.ARGB_PREGNANCY_ROSE,
-                            CyclePalette.ARGB_PREGNANCY_LAVENDER,
-                            (u - 0.33f) / 0.34f
-                        )
-                        else -> CyclePalette.blendArgb(
-                            CyclePalette.ARGB_PREGNANCY_LAVENDER,
-                            CyclePalette.ARGB_PREGNANCY_GOLD,
-                            (u - 0.67f) / 0.33f
-                        )
-                    }
+                    val baseColor = CyclePalette.pregnancyRingColorArgb(u)
                     segPaint.color = if (u <= progressFrac) {
                         baseColor
                     } else {
                         Color.argb(
-                            68,
+                            78,
                             Color.red(baseColor),
                             Color.green(baseColor),
                             Color.blue(baseColor)
@@ -717,16 +704,16 @@ class CycleWidgetProvider : AppWidgetProvider() {
                     tickPaint
                 )
 
-                // Current pregnancy progress marker dot (luminous peach halo + deep rose core)
+                // Current pregnancy progress marker dot colored to match the active trimester / due range
                 val markerDist = totalLength * progressFrac
                 val pos = FloatArray(2)
                 pm.getPosTan(markerDist, pos, null)
                 val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.FILL
                 }
-                markerPaint.color = CyclePalette.ARGB_PREGNANCY_PEACH
+                markerPaint.color = CyclePalette.pregnancyRingColorArgb(progressFrac)
                 canvas.drawCircle(pos[0], pos[1], haloR, markerPaint)
-                markerPaint.color = CyclePalette.ARGB_PREGNANCY_LIGHT_ACCENT
+                markerPaint.color = CyclePalette.pregnancyRingCoreColorArgb(progressFrac)
                 canvas.drawCircle(pos[0], pos[1], dotR, markerPaint)
             } else if (cycleColors.isNotEmpty()) {
                 val top = ringInset

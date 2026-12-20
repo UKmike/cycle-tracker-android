@@ -101,24 +101,77 @@ object CyclePalette {
     // Hue-shifted trend magenta accent (History spline end-cap)
     val MagentaGlow = Color(0xFFE879F9)
 
-    // Pregnancy mode warm rose-gold & twilight lavender accents
+    // Pregnancy mode trimester & due-range accents
     const val ARGB_PREGNANCY_ROSE: Int = 0xFFF472B6.toInt()
     const val ARGB_PREGNANCY_PEACH: Int = 0xFFFDA4AF.toInt()
     const val ARGB_PREGNANCY_LAVENDER: Int = 0xFFC084FC.toInt()
     const val ARGB_PREGNANCY_GOLD: Int = 0xFFFBBF24.toInt()
     const val ARGB_PREGNANCY_LIGHT_ACCENT: Int = 0xFFBE185D.toInt()
 
+    const val ARGB_TRIMESTER_1: Int = 0xFFFB7185.toInt()
+    const val ARGB_TRIMESTER_1_DARK: Int = 0xFFBE123C.toInt()
+    const val ARGB_TRIMESTER_2: Int = 0xFFC084FC.toInt()
+    const val ARGB_TRIMESTER_2_DARK: Int = 0xFF7E22CE.toInt()
+    const val ARGB_TRIMESTER_3: Int = 0xFF2DD4BF.toInt()
+    const val ARGB_TRIMESTER_3_DARK: Int = 0xFF0F766E.toInt()
+    const val ARGB_DUE_RANGE: Int = 0xFFFBBF24.toInt()
+    const val ARGB_DUE_RANGE_DARK: Int = 0xFFB45309.toInt()
+
     val PregnancyRose = Color(ARGB_PREGNANCY_ROSE)
     val PregnancyPeach = Color(ARGB_PREGNANCY_PEACH)
     val PregnancyLavender = Color(ARGB_PREGNANCY_LAVENDER)
     val PregnancyGold = Color(ARGB_PREGNANCY_GOLD)
     val PregnancyLightAccent = Color(ARGB_PREGNANCY_LIGHT_ACCENT)
-    val CalendarPregnancy = Color(0xFFF472B6)
-    val CalendarPregnancyGlow = Color(0xFFF9A8D4)
-    val CalendarPregnancyText = Color(0xFF500724)
-    val CalendarDueDate = Color(0xFFFBBF24)
-    val CalendarDueDateGlow = Color(0xFFFDE68A)
+
+    val Trimester1 = Color(ARGB_TRIMESTER_1)
+    val Trimester1Dark = Color(ARGB_TRIMESTER_1_DARK)
+    val Trimester2 = Color(ARGB_TRIMESTER_2)
+    val Trimester2Dark = Color(ARGB_TRIMESTER_2_DARK)
+    val Trimester3 = Color(ARGB_TRIMESTER_3)
+    val Trimester3Dark = Color(ARGB_TRIMESTER_3_DARK)
+    val DueRange = Color(ARGB_DUE_RANGE)
+    val DueRangeDark = Color(ARGB_DUE_RANGE_DARK)
+
+    val CalendarTrimester1 = Color(0xFFFB7185)
+    val CalendarTrimester1Glow = Color(0xFFFDA4AF)
+    val CalendarTrimester1Text = Color(0xFF4C0519)
+
+    val CalendarTrimester2 = Color(0xFFC084FC)
+    val CalendarTrimester2Glow = Color(0xFFE9D5FF)
+    val CalendarTrimester2Text = Color(0xFF2E1065)
+
+    val CalendarTrimester3 = Color(0xFF2DD4BF)
+    val CalendarTrimester3Glow = Color(0xFF99F6E4)
+    val CalendarTrimester3Text = Color(0xFF042F2E)
+
+    val CalendarDueRange = Color(0xFFFBBF24)
+    val CalendarDueRangeGlow = Color(0xFFFDE68A)
+    val CalendarDueRangeText = Color(0xFF451A03)
+
+    val CalendarDueDate = Color(0xFFF59E0B)
+    val CalendarDueDateGlow = Color(0xFFFDE047)
     val CalendarDueDateText = Color(0xFF451A03)
+
+    /**
+     * Returns the ARGB color for a normalized pregnancy perimeter position [u] in [0f..1f]:
+     * - 0.00..0.325 (Weeks 0–13): Trimester 1 (coral-rose)
+     * - 0.325..0.675 (Weeks 14–27): Trimester 2 (orchid-lavender)
+     * - 0.675..0.950 (Weeks 28–38): Trimester 3 (luminous teal)
+     * - 0.950..1.000 (Weeks 38–40): Expected Due Date Range (warm amber-gold)
+     */
+    fun pregnancyRingColorArgb(u: Float): Int = when {
+        u < 0.325f -> ARGB_TRIMESTER_1
+        u < 0.675f -> ARGB_TRIMESTER_2
+        u < 0.950f -> ARGB_TRIMESTER_3
+        else -> ARGB_DUE_RANGE
+    }
+
+    fun pregnancyRingCoreColorArgb(u: Float): Int = when {
+        u < 0.325f -> ARGB_TRIMESTER_1_DARK
+        u < 0.675f -> ARGB_TRIMESTER_2_DARK
+        u < 0.950f -> ARGB_TRIMESTER_3_DARK
+        else -> ARGB_DUE_RANGE_DARK
+    }
 
     // Hero surfaces
     val ObsidianStart = Color(ARGB_WIDGET_BG_START)

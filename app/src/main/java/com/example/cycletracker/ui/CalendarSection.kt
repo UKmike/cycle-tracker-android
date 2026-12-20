@@ -112,8 +112,17 @@ private val CouldBeCellBrush = Brush.verticalGradient(
 private val NotFertileCellBrush = Brush.verticalGradient(
     colors = listOf(CyclePalette.CalendarNotFertileGlow, CyclePalette.CalendarNotFertile)
 )
-private val PregnancyCellBrush = Brush.verticalGradient(
-    colors = listOf(CyclePalette.CalendarPregnancyGlow, CyclePalette.CalendarPregnancy)
+private val Trimester1CellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarTrimester1Glow, CyclePalette.CalendarTrimester1)
+)
+private val Trimester2CellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarTrimester2Glow, CyclePalette.CalendarTrimester2)
+)
+private val Trimester3CellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarTrimester3Glow, CyclePalette.CalendarTrimester3)
+)
+private val DueRangeCellBrush = Brush.verticalGradient(
+    colors = listOf(CyclePalette.CalendarDueRangeGlow, CyclePalette.CalendarDueRange)
 )
 private val DueDateCellBrush = Brush.verticalGradient(
     colors = listOf(CyclePalette.CalendarDueDateGlow, CyclePalette.CalendarDueDate)
@@ -477,6 +486,9 @@ private fun MonthSection(
             val nextInfo = classifications[idx + 2]
 
             val isDueDate = pregnancy != null && info.date == pregnancy.estimatedDueDate
+            val isInDueRange = pregnancy != null &&
+                !info.date.isBefore(pregnancy.dueDateRangeStart) &&
+                !info.date.isAfter(pregnancy.dueDateRangeEnd)
             val isInPregnancySpan = pregnancy != null &&
                 !info.date.isBefore(pregnancy.lastOvulationDate) &&
                 !info.date.isAfter(pregnancy.dueDateRangeEnd)
@@ -489,14 +501,37 @@ private fun MonthSection(
                 isDueDate -> {
                     bgColor = CyclePalette.CalendarDueDate
                     defaultBrush = DueDateCellBrush
-                    accentColor = CyclePalette.YellowDeep
+                    accentColor = CyclePalette.DueRangeDark
                     textColor = CyclePalette.CalendarDueDateText
                 }
-                isInPregnancySpan -> {
-                    bgColor = CyclePalette.CalendarPregnancy
-                    defaultBrush = PregnancyCellBrush
-                    accentColor = CyclePalette.PregnancyLightAccent
-                    textColor = CyclePalette.CalendarPregnancyText
+                isInDueRange -> {
+                    bgColor = CyclePalette.CalendarDueRange
+                    defaultBrush = DueRangeCellBrush
+                    accentColor = CyclePalette.DueRangeDark
+                    textColor = CyclePalette.CalendarDueRangeText
+                }
+                isInPregnancySpan && pregnancy != null -> {
+                    val dayProgress = PregnancyCalculator.computeProgress(pregnancy, info.date)
+                    when (dayProgress.trimester) {
+                        1 -> {
+                            bgColor = CyclePalette.CalendarTrimester1
+                            defaultBrush = Trimester1CellBrush
+                            accentColor = CyclePalette.Trimester1Dark
+                            textColor = CyclePalette.CalendarTrimester1Text
+                        }
+                        2 -> {
+                            bgColor = CyclePalette.CalendarTrimester2
+                            defaultBrush = Trimester2CellBrush
+                            accentColor = CyclePalette.Trimester2Dark
+                            textColor = CyclePalette.CalendarTrimester2Text
+                        }
+                        else -> {
+                            bgColor = CyclePalette.CalendarTrimester3
+                            defaultBrush = Trimester3CellBrush
+                            accentColor = CyclePalette.Trimester3Dark
+                            textColor = CyclePalette.CalendarTrimester3Text
+                        }
+                    }
                 }
                 !model.hasData -> {
                     bgColor = neutralCellBg

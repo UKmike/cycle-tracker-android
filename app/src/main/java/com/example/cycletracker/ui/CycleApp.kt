@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -179,6 +180,7 @@ fun CycleApp(
     var pendingJumpDate by remember { mutableStateOf<LocalDate?>(null) }
     var pendingReminderToggle by remember { mutableStateOf(PendingReminderToggle.NONE) }
     var pregnancyPromptDate by remember { mutableStateOf<LocalDate?>(null) }
+    var showGivenBirthDialog by rememberSaveable { mutableStateOf(false) }
 
     val homeSnackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -449,7 +451,8 @@ fun CycleApp(
                 state = state,
                 snackbarHostState = homeSnackbarHostState,
                 scrollToDateRequest = pendingJumpDate,
-                pauseAnimations = showSettingsSheet || showPasteImportDialog || pregnancyPromptDate != null,
+                pauseAnimations = showSettingsSheet || showPasteImportDialog ||
+                    pregnancyPromptDate != null || showGivenBirthDialog,
                 onScrollRequestConsumed = { pendingJumpDate = null },
                 onLoadSample = viewModel::loadSampleHistory,
                 onOpenHistory = { showHistoryPage = true },
@@ -461,6 +464,7 @@ fun CycleApp(
                     pregnancyPromptDate = date
                 },
                 onTogglePregnancyVisualStyle = viewModel::togglePregnancyVisualStyle,
+                onGivenBirthClick = { showGivenBirthDialog = true },
                 onTogglePeriodStart = viewModel::togglePeriodStart
             )
         }
@@ -571,6 +575,41 @@ fun CycleApp(
             onDismiss = { pregnancyPromptDate = null }
         )
     }
+
+    if (showGivenBirthDialog) {
+        AlertDialog(
+            onDismissRequest = { showGivenBirthDialog = false },
+            title = {
+                Text(
+                    text = "Given Birth?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Congratulations! Marking that you've given birth will end Pregnancy Mode and return Maya to normal cycle tracking.",
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.endPregnancy()
+                        showGivenBirthDialog = false
+                        showMessage("Congratulations! Pregnancy mode ended.")
+                    }
+                ) {
+                    Text("Yes, Given Birth")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGivenBirthDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -588,6 +627,7 @@ private fun HomeScreen(
     onSelectDate: (LocalDate) -> Unit,
     onLongPressDate: (LocalDate) -> Unit,
     onTogglePregnancyVisualStyle: () -> Unit,
+    onGivenBirthClick: () -> Unit,
     onTogglePeriodStart: (LocalDate) -> Unit
 ) {
     val isSelectedLogged = remember(state.periodStarts, state.selectedDate) {
@@ -634,17 +674,24 @@ private fun HomeScreen(
             }
         },
         floatingActionButton = {
-            val fabGradient = remember(isSelectedLogged) {
-                if (isSelectedLogged) {
-                    Brush.horizontalGradient(
+            val isPregnancyMode = state.pregnancyProgress != null
+            val fabGradient = remember(isPregnancyMode, isSelectedLogged) {
+                when {
+                    isPregnancyMode -> Brush.horizontalGradient(
+                        colors = listOf(
+                            CyclePalette.Trimester1,
+                            CyclePalette.PregnancyRose,
+                            CyclePalette.DueRange
+                        )
+                    )
+                    isSelectedLogged -> Brush.horizontalGradient(
                         colors = listOf(
                             CyclePalette.GreenBright,
                             CyclePalette.GreenFertile,
                             CyclePalette.GreenDark
                         )
                     )
-                } else {
-                    Brush.horizontalGradient(
+                    else -> Brush.horizontalGradient(
                         colors = listOf(
                             Color(0xFFFF5C82),
                             CyclePalette.RedPeriod,
@@ -653,7 +700,11 @@ private fun HomeScreen(
                     )
                 }
             }
-            val fabGlowColor = if (isSelectedLogged) CyclePalette.GreenLuminous else CyclePalette.RedLuminous
+            val fabGlowColor = when {
+                isPregnancyMode -> CyclePalette.DueRange
+                isSelectedLogged -> CyclePalette.GreenLuminous
+                else -> CyclePalette.RedLuminous
+            }
             val fabRimBrush = remember {
                 Brush.verticalGradient(
                     colors = listOf(
@@ -663,7 +714,13 @@ private fun HomeScreen(
                 )
             }
             Surface(
-                onClick = { onTogglePeriodStart(state.selectedDate) },
+                onClick = {
+                    if (isPregnancyMode) {
+                        onGivenBirthClick()
+                    } else {
+                        onTogglePeriodStart(state.selectedDate)
+                    }
+                },
                 modifier = Modifier
                     .navigationBarsPadding()
                     .shadow(
@@ -685,12 +742,20 @@ private fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (isSelectedLogged) Icons.Default.Check else Icons.Default.Add,
+                        imageVector = when {
+                            isPregnancyMode -> Icons.Default.Favorite
+                            isSelectedLogged -> Icons.Default.Check
+                            else -> Icons.Default.Add
+                        },
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = if (isSelectedLogged) "Remove Period" else "Log Period",
+                        text = when {
+                            isPregnancyMode -> "Given Birth"
+                            isSelectedLogged -> "Remove Period"
+                            else -> "Log Period"
+                        },
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -795,9 +860,10 @@ private fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             if (state.pregnancyProgress != null) {
-                                LegendItem(CyclePalette.PregnancyRose, "Pregnancy")
-                                LegendItem(CyclePalette.CalendarDueDate, "Due date")
-                                LegendItem(CyclePalette.RedPeriod, "Period")
+                                LegendItem(CyclePalette.Trimester1, "Tri 1")
+                                LegendItem(CyclePalette.Trimester2, "Tri 2")
+                                LegendItem(CyclePalette.Trimester3, "Tri 3")
+                                LegendItem(CyclePalette.DueRange, "Due range")
                             } else {
                                 LegendItem(CyclePalette.GreenBright, "Fertile")
                                 LegendItem(CyclePalette.YellowCouldBe, "Could be")
@@ -898,15 +964,15 @@ private fun HomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            LegendItem(CyclePalette.PregnancyRose, "Pregnancy", Modifier.weight(1f))
-                            LegendItem(CyclePalette.CalendarDueDate, "Due date", Modifier.weight(1f))
+                            LegendItem(CyclePalette.Trimester1, "Trimester 1", Modifier.weight(1f))
+                            LegendItem(CyclePalette.Trimester2, "Trimester 2", Modifier.weight(1f))
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            LegendItem(CyclePalette.RedPeriod, "Period", Modifier.weight(1f))
-                            Spacer(Modifier.weight(1f))
+                            LegendItem(CyclePalette.Trimester3, "Trimester 3", Modifier.weight(1f))
+                            LegendItem(CyclePalette.DueRange, "Due range", Modifier.weight(1f))
                         }
                     } else {
                         Row(

@@ -141,11 +141,19 @@ class PregnancyCalculatorTest {
             FruitArt.APPLE to "Apple",
             FruitArt.AVOCADO to "Avocado",
             FruitArt.PEAR to "Pear",
+            FruitArt.BELL_PEPPER to "Bell Pepper",
+            FruitArt.MANGO to "Mango",
             FruitArt.BANANA to "Banana",
+            FruitArt.PAPAYA to "Papaya",
             FruitArt.CORN_COB to "Corn Cob",
+            FruitArt.POMEGRANATE to "Pomegranate",
             FruitArt.EGGPLANT to "Eggplant",
             FruitArt.SQUASH to "Squash",
+            FruitArt.CABBAGE to "Cabbage",
+            FruitArt.COCONUT to "Coconut",
             FruitArt.PINEAPPLE to "Pineapple",
+            FruitArt.CANTALOUPE to "Cantaloupe",
+            FruitArt.PUMPKIN to "Pumpkin",
             FruitArt.WATERMELON to "Watermelon"
         )
         for (m in PregnancyCalculator.allHalfWeekMilestones(1.0f, 42.0f)) {

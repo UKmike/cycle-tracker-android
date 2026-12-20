@@ -142,11 +142,19 @@ internal fun drawableForFruitArt(art: FruitArt): Int = when (art) {
     FruitArt.APPLE -> R.drawable.baby_stage_apple
     FruitArt.AVOCADO -> R.drawable.baby_stage_06_avocado
     FruitArt.PEAR -> R.drawable.baby_stage_pear
+    FruitArt.BELL_PEPPER -> R.drawable.baby_stage_bell_pepper
+    FruitArt.MANGO -> R.drawable.baby_stage_mango
     FruitArt.BANANA -> R.drawable.baby_stage_07_banana
+    FruitArt.PAPAYA -> R.drawable.baby_stage_papaya
     FruitArt.CORN_COB -> R.drawable.baby_stage_08_corn
+    FruitArt.POMEGRANATE -> R.drawable.baby_stage_pomegranate
     FruitArt.EGGPLANT -> R.drawable.baby_stage_09_eggplant
     FruitArt.SQUASH -> R.drawable.baby_stage_10_squash
+    FruitArt.CABBAGE -> R.drawable.baby_stage_cabbage
+    FruitArt.COCONUT -> R.drawable.baby_stage_coconut
     FruitArt.PINEAPPLE -> R.drawable.baby_stage_11_pineapple
+    FruitArt.CANTALOUPE -> R.drawable.baby_stage_cantaloupe
+    FruitArt.PUMPKIN -> R.drawable.baby_stage_pumpkin
     FruitArt.WATERMELON -> R.drawable.baby_stage_12_watermelon
 }
 
@@ -165,17 +173,25 @@ internal fun drawableForFetusArt(art: FetusArt): Int = when (art) {
     FetusArt.STAGE_11 -> R.drawable.fetus_stage_06
     FetusArt.STAGE_12 -> R.drawable.fetus_mid_06
     FetusArt.STAGE_13 -> R.drawable.fetus_stage_07
-    FetusArt.STAGE_14 -> R.drawable.fetus_mid_07
-    FetusArt.STAGE_15 -> R.drawable.fetus_stage_08
-    FetusArt.STAGE_16 -> R.drawable.fetus_mid_08
-    FetusArt.STAGE_17 -> R.drawable.fetus_stage_09
-    FetusArt.STAGE_18 -> R.drawable.fetus_mid_09
-    FetusArt.STAGE_19 -> R.drawable.fetus_stage_10
-    FetusArt.STAGE_20 -> R.drawable.fetus_mid_10
-    FetusArt.STAGE_21 -> R.drawable.fetus_stage_11
-    FetusArt.STAGE_22 -> R.drawable.fetus_mid_11
-    FetusArt.STAGE_23 -> R.drawable.fetus_stage_12
-    FetusArt.STAGE_24 -> R.drawable.fetus_mid_12
+    FetusArt.STAGE_14 -> R.drawable.fetus_pose_01
+    FetusArt.STAGE_15 -> R.drawable.fetus_mid_07
+    FetusArt.STAGE_16 -> R.drawable.fetus_pose_02
+    FetusArt.STAGE_17 -> R.drawable.fetus_stage_08
+    FetusArt.STAGE_18 -> R.drawable.fetus_pose_03
+    FetusArt.STAGE_19 -> R.drawable.fetus_mid_08
+    FetusArt.STAGE_20 -> R.drawable.fetus_pose_04
+    FetusArt.STAGE_21 -> R.drawable.fetus_stage_09
+    FetusArt.STAGE_22 -> R.drawable.fetus_pose_05
+    FetusArt.STAGE_23 -> R.drawable.fetus_mid_09
+    FetusArt.STAGE_24 -> R.drawable.fetus_pose_06
+    FetusArt.STAGE_25 -> R.drawable.fetus_stage_10
+    FetusArt.STAGE_26 -> R.drawable.fetus_pose_07
+    FetusArt.STAGE_27 -> R.drawable.fetus_mid_10
+    FetusArt.STAGE_28 -> R.drawable.fetus_stage_11
+    FetusArt.STAGE_29 -> R.drawable.fetus_pose_08
+    FetusArt.STAGE_30 -> R.drawable.fetus_mid_11
+    FetusArt.STAGE_31 -> R.drawable.fetus_stage_12
+    FetusArt.STAGE_32 -> R.drawable.fetus_mid_12
 }
 
 @Composable
@@ -671,6 +687,12 @@ internal fun AnimatedHalfWeekStageVisual(
                         center = c
                     )
                     val ringStroke = Stroke(width = 1.4.dp.toPx())
+                    val arcStroke = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                    val arcRadius = r * 0.88f
+                    val arcTopLeft = Offset(c.x - arcRadius, c.y - arcRadius)
+                    val arcSize = androidx.compose.ui.geometry.Size(arcRadius * 2f, arcRadius * 2f)
+                    val sweepDeg = 360f * stageFrac.coerceIn(0.03f, 1f)
+                    val sparkleR = 2.6.dp.toPx()
                     onDrawBehind {
                         drawCircle(brush = haloBrush, radius = r, center = c)
                         if (visualStyle == PregnancyVisualStyle.FETUS && milestone.hasHeartbeatGlow) {
@@ -681,11 +703,30 @@ internal fun AnimatedHalfWeekStageVisual(
                             )
                         }
                         drawCircle(
-                            brush = ringBrush,
-                            radius = r * 0.88f,
+                            color = ringAccent.copy(alpha = 0.22f),
+                            radius = arcRadius,
                             center = c,
                             style = ringStroke
                         )
+                        drawArc(
+                            brush = ringBrush,
+                            startAngle = -90f,
+                            sweepAngle = sweepDeg,
+                            useCenter = false,
+                            topLeft = arcTopLeft,
+                            size = arcSize,
+                            style = arcStroke
+                        )
+                        if (milestone.isHalfStep) {
+                            val angleRad = ((-90f + sweepDeg) * PI / 180.0)
+                            val sx = c.x + cos(angleRad).toFloat() * arcRadius
+                            val sy = c.y + sin(angleRad).toFloat() * arcRadius
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.90f),
+                                radius = sparkleR,
+                                center = Offset(sx, sy)
+                            )
+                        }
                     }
                 }
         )
@@ -710,26 +751,29 @@ internal fun AnimatedHalfWeekStageVisual(
             "Fetus at ${milestone.weekLabel}"
         }
 
+        val halfStepTilt = if (milestone.isHalfStep) 6.5f else -3.0f
+        val mirrorHalfStepFetus = visualStyle == PregnancyVisualStyle.FETUS && milestone.isHalfStep
+
         AnimatedContent(
-            targetState = Triple(visualStyle, targetDrawable, contentDesc),
+            targetState = Triple(visualStyle, milestone.halfWeek, targetDrawable),
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220))) togetherWith
-                    (fadeOut(tween(180)) + scaleOut(targetScale = 0.88f, animationSpec = tween(180)))
+                (fadeIn(tween(200)) + scaleIn(initialScale = 0.84f, animationSpec = tween(220))) togetherWith
+                    (fadeOut(tween(150)) + scaleOut(targetScale = 0.84f, animationSpec = tween(150)))
             },
             label = "pregnancyVisualStyleSwitch"
-        ) { (_, drawableId, desc) ->
+        ) { (_, _, drawableId) ->
             val totalScale = targetScale * breathScale * bounceScale
             Image(
                 painter = painterResource(id = drawableId),
-                contentDescription = desc,
+                contentDescription = contentDesc,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(artSize)
                     .graphicsLayer {
                         translationY = floatOffsetDp.dp.toPx() + bounceLiftPx
-                        scaleX = totalScale
+                        scaleX = if (mirrorHalfStepFetus) -totalScale else totalScale
                         scaleY = totalScale
-                        rotationZ = swayDegrees
+                        rotationZ = swayDegrees + halfStepTilt
                     }
             )
         }

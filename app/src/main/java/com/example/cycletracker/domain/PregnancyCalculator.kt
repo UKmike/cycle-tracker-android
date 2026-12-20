@@ -406,32 +406,9 @@ object PregnancyCalculator {
         val idx = ((snapped - 1.0f) * 2f).toInt().coerceIn(0, HALF_WEEK_SPECS.lastIndex)
         val spec = HALF_WEEK_SPECS[idx]
 
-        // Compute smooth position within this fruitArt's consecutive run so each half-week grows visibly
-        var runStart = idx
-        while (runStart > 0 && HALF_WEEK_SPECS[runStart - 1].fruitArt == spec.fruitArt) runStart--
-        var runEnd = idx
-        while (runEnd < HALF_WEEK_SPECS.lastIndex && HALF_WEEK_SPECS[runEnd + 1].fruitArt == spec.fruitArt) runEnd++
-        val runFrac = if (runEnd > runStart) {
-            (idx - runStart).toFloat() / (runEnd - runStart).toFloat()
-        } else {
-            0.5f
-        }
-        val fruitScale = 0.80f + runFrac * 0.26f
-
-        // Pick the single crisp 24-stage fetus illustration for this half-week and give
-        // each consecutive half-week within a fetus stage a clearly visible growth step.
+        // Keep fruit and fetus artwork consistently sized inside the circular stage frame
+        // so consecutive stages never awkwardly shrink or jump in scale.
         val fetusArt = fetusArtForHalfWeek(snapped)
-        var fStart = idx
-        while (fStart > 0 && fetusArtForHalfWeek(HALF_WEEK_SPECS[fStart - 1].halfWeek) == fetusArt) fStart--
-        var fEnd = idx
-        while (fEnd < HALF_WEEK_SPECS.lastIndex && fetusArtForHalfWeek(HALF_WEEK_SPECS[fEnd + 1].halfWeek) == fetusArt) fEnd++
-        val fRunFrac = if (fEnd > fStart) {
-            (idx - fStart).toFloat() / (fEnd - fStart).toFloat()
-        } else {
-            0.5f
-        }
-        val fetusScale = (0.76f + (((snapped - 1.0f) / 39.0f).coerceIn(0f, 1f)) * 0.14f + fRunFrac * 0.18f)
-            .coerceIn(0.76f, 1.08f)
 
         return HalfWeekMilestone(
             halfWeek = spec.halfWeek,
@@ -439,9 +416,9 @@ object PregnancyCalculator {
             sizeMetric = spec.sizeMetric,
             milestone = spec.milestone,
             fruitArt = spec.fruitArt,
-            fruitRelativeScale = fruitScale,
+            fruitRelativeScale = 1.0f,
             fetusArt = fetusArt,
-            fetusRelativeScale = fetusScale,
+            fetusRelativeScale = 1.0f,
             hasHeartbeatGlow = spec.halfWeek >= 5.5f,
             hasGentleKick = spec.halfWeek >= 16.0f
         )

@@ -123,7 +123,8 @@ class PregnancyCalculatorTest {
         assertEquals(14.5f, w14d5.halfWeek, 0.001f)
         assertEquals("Week 14", w14d2.halfWeekMilestone.weekLabel)
         assertEquals("Week 14.5", w14d5.halfWeekMilestone.weekLabel)
-        assertTrue(w14d5.halfWeekMilestone.fetusRelativeScale > w14d2.halfWeekMilestone.fetusRelativeScale)
+        assertEquals(1.0f, w14d2.halfWeekMilestone.fetusRelativeScale, 0.001f)
+        assertEquals(1.0f, w14d5.halfWeekMilestone.fetusRelativeScale, 0.001f)
 
         // Verify every half-week fruitName matches its FruitArt drawable enum 1:1
         val expectedArtNames = mapOf(
